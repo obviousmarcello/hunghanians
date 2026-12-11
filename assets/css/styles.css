@@ -1531,3 +1531,9 @@ dialog::backdrop {
 .when-status:empty {
     display: none;
 }
+
+.footer-admin {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
