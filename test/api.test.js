@@ -49,7 +49,7 @@ if (process.env.TEST_MYSQL_URL) {
             const { default: mysql } = await import('mysql2/promise');
             const { host, port, user, password, database } = mysqlConfig;
             const conn = await mysql.createConnection({ host, port, user, password, database });
-            await conn.query('DROP TABLE IF EXISTS messages, registrations, schema_migrations');
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, schema_migrations');
             await conn.end();
             return openStorage(mysqlConfig);
         },
@@ -65,7 +65,7 @@ if (process.env.TEST_POSTGRES_URL) {
             const { host, port, user, password, database } = pgConfig;
             const conn = new pg.Client({ host, port, user, password, database });
             await conn.connect();
-            await conn.query('DROP TABLE IF EXISTS messages, registrations, schema_migrations');
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, schema_migrations');
             await conn.end();
             return openStorage(pgConfig);
         },
@@ -145,6 +145,13 @@ describe(`API (${backendName})`, () => {
             assert.equal(list.status, 200);
             assert.equal(list.headers.get('cache-control'), 'no-cache');
             assert.ok(Array.isArray((await list.json()).photos));
+        });
+
+        test('serves the admin page, hidden from search engines', async () => {
+            const res = await request('/admin.html');
+            assert.equal(res.status, 200);
+            assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+            assert.match(await res.text(), /name="robots" content="noindex/);
         });
 
         test('serves assets', async () => {
@@ -385,6 +392,123 @@ describe(`API (${backendName})`, () => {
             const res = await request(`/api/admin/messages/${msg.id}`, { method: 'PATCH', token: ADMIN_TOKEN, body: { handled: true } });
             assert.equal(res.status, 200);
             assert.equal((await db.listMessages())[0].handled, 1);
+        });
+    });
+
+    describe('events managed from the admin page', () => {
+        const next = () => ({
+            name: { en: 'Get Together 2027', hu: 'Ghánai találkozó 2027' },
+            location: 'Inárcs, Szőlőhegy',
+            mapQuery: 'Kelet-Európa Misszió Inárcs',
+            startsAt: '2027-08-07T00:00:00+02:00',
+            endsAt: '2027-08-09T00:00:00+02:00',
+            currency: 'HUF',
+            registration: { open: true, closesAt: '2027-08-01T00:00:00+02:00', capacity: '150' },
+            pricing: [
+                { until: '2027-03-31T23:59:59+02:00', adult: '11000', child: 5500, infant: 0 },
+                { adult: 13000, child: 6500, infant: 0 },
+            ],
+            registrationUrl: 'https://forms.example.com/2027',
+            facebookUrl: 'https://www.facebook.com/events/2027',
+        });
+        const put = (id, body) => request(`/api/admin/events/${id}`, { method: 'PUT', token: ADMIN_TOKEN, body });
+
+        test('needs the admin token', async () => {
+            assert.equal((await request('/api/admin/events')).status, 401);
+            assert.equal((await request('/api/admin/events/get-together-2027', { method: 'PUT', body: next() })).status, 401);
+        });
+
+        test('lists the built-in event until one is saved', async () => {
+            const body = await (await request('/api/admin/events', { token: ADMIN_TOKEN })).json();
+            assert.equal(body.currentId, 'test-event');
+            assert.equal(body.events[0].builtin, true);
+        });
+
+        test('keeps listing the built-in event after another one is saved', async () => {
+            await put('get-together-2027', { ...next(), makeCurrent: true });
+            const body = await (await request('/api/admin/events', { token: ADMIN_TOKEN })).json();
+            assert.equal(body.currentId, 'get-together-2027');
+            assert.deepEqual(body.events.map((e) => e.id).sort(), ['get-together-2027', 'test-event']);
+            assert.equal(body.events.find((e) => e.id === 'test-event').builtin, true);
+        });
+
+        test('saves a new event, cleans the input and does not switch the website over by itself', async () => {
+            // The first saved event becomes current; here it is a second one, so the website stays as it was.
+            assert.equal((await put('test-event', event)).status, 200);
+            const res = await put('get-together-2027', next());
+            assert.equal(res.status, 200);
+            const saved = await res.json();
+            assert.equal(saved.current, false);
+            assert.equal(saved.data.registration.capacity, 150);
+            assert.equal(saved.data.pricing[0].adult, 11000);
+            assert.equal(saved.data.startsAt, '2027-08-06T22:00:00.000Z');
+            assert.equal((await (await request('/api/event')).json()).id, 'test-event');
+        });
+
+        test('making an event current changes what the public page gets, including prices and links', async () => {
+            await put('test-event', event);
+            await put('get-together-2027', next());
+            const res = await request('/api/admin/events/get-together-2027/current', { method: 'POST', token: ADMIN_TOKEN });
+            assert.equal(res.status, 200);
+            const pub = await (await request('/api/event')).json();
+            assert.equal(pub.id, 'get-together-2027');
+            assert.equal(pub.name.hu, 'Ghánai találkozó 2027');
+            assert.equal(pub.prices.adult, 11000);
+            assert.equal(pub.registrationUrl, 'https://forms.example.com/2027');
+            assert.equal(pub.mapQuery, 'Kelet-Európa Misszió Inárcs');
+            const list = await (await request('/api/admin/events', { token: ADMIN_TOKEN })).json();
+            assert.equal(list.events.filter((e) => e.current).length, 1);
+        });
+
+        test('registrations go to the current event and use its prices', async () => {
+            await put('test-event', event);
+            await put('get-together-2027', { ...next(), makeCurrent: true });
+            const res = await request('/api/registrations', { method: 'POST', body: validRegistration() });
+            assert.equal(res.status, 201);
+            const [reg] = await db.listRegistrations('get-together-2027');
+            assert.equal(reg.totalFee, 2 * 11000 + 5500);
+            assert.equal((await db.listRegistrations('test-event')).length, 0);
+        });
+
+        test('can close registration from the admin page', async () => {
+            await put('test-event', { ...event, registration: { open: false } , makeCurrent: true });
+            const pub = await (await request('/api/event')).json();
+            assert.equal(pub.registrationOpen, false);
+            assert.equal(pub.registrationClosedReason, 'closed');
+        });
+
+        test('rejects bad input with a clear message', async () => {
+            const bad = await put('Bad Id!', next());
+            assert.equal(bad.status, 400);
+            assert.match((await bad.json()).error, /lowercase/);
+
+            for (const [change, field] of [
+                [{ name: { en: '', hu: 'x' } }, 'nameEn'],
+                [{ endsAt: '2027-08-01T00:00:00+02:00' }, 'endsAt'],
+                [{ pricing: [] }, 'pricing'],
+                [{ pricing: [{ adult: 1, child: 1 }, { adult: 2, child: 2 }] }, 'pricing'],
+                [{ registrationUrl: 'http://insecure.example.com' }, 'registrationUrl'],
+                [{ registration: { open: true, capacity: 'many' } }, 'capacity'],
+            ]) {
+                const res = await put('get-together-2027', { ...next(), ...change });
+                assert.equal(res.status, 400, field);
+                assert.ok((await res.json()).fields[field], field);
+            }
+        });
+
+        test('cannot make an unsaved event current', async () => {
+            const res = await request('/api/admin/events/nope-nope/current', { method: 'POST', token: ADMIN_TOKEN });
+            assert.equal(res.status, 404);
+        });
+
+        test('summary and CSV can be requested for another event', async () => {
+            await put('test-event', event);
+            await put('get-together-2027', next());
+            await db.createRegistration({ eventId: 'get-together-2027', name: 'A', email: 'a@example.com', phone: null, adults: 1, children: 0, infants: 0, notes: null, lang: 'en', totalFee: 11000, currency: 'HUF' });
+            const sum = await (await request('/api/admin/summary?event=get-together-2027', { token: ADMIN_TOKEN })).json();
+            assert.equal(sum.eventId, 'get-together-2027');
+            assert.equal(sum.expected.people, 1);
+            assert.equal((await request('/api/admin/summary?event=unknown', { token: ADMIN_TOKEN })).status, 404);
         });
     });
 });

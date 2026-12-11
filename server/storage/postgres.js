@@ -48,6 +48,16 @@ const MIGRATIONS = [
         'ALTER TABLE messages ENABLE ROW LEVEL SECURITY',
         'ALTER TABLE registrations ENABLE ROW LEVEL SECURITY',
     ],
+    [
+        // Events edited from the admin page. `data` is the event as JSON (see server/event.js).
+        `CREATE TABLE IF NOT EXISTS events (
+            id          VARCHAR(100)  PRIMARY KEY,
+            data        TEXT          NOT NULL,
+            is_current  SMALLINT      NOT NULL DEFAULT 0,
+            updated_at  TIMESTAMPTZ   NOT NULL
+        )`,
+        'ALTER TABLE events ENABLE ROW LEVEL SECURITY',
+    ],
 ];
 
 const UNIQUE_VIOLATION = '23505';
@@ -198,6 +208,44 @@ export async function openPostgres({ host, port, user, password, database, ssl }
                 totalFee: Number(r.totalFee),
             }));
         },
+        async listEvents() {
+            const { rows } = await query(
+                `SELECT id, data, is_current, ${ISO('updated_at')} AS "updatedAt"
+                 FROM events ORDER BY is_current DESC, updated_at DESC`,
+            );
+            return rows.map((r) => ({
+                id: r.id,
+                current: r.is_current === 1,
+                updatedAt: r.updatedAt,
+                data: JSON.parse(r.data),
+            }));
+        },
+        async getEvent(id) {
+            const { rows } = await query('SELECT data FROM events WHERE id = $1', [id]);
+            return rows[0] ? JSON.parse(rows[0].data) : null;
+        },
+        async getCurrentEvent() {
+            const { rows } = await query('SELECT data FROM events WHERE is_current = 1');
+            return rows[0] ? JSON.parse(rows[0].data) : null;
+        },
+        async saveEvent(event, { makeCurrent = false } = {}) {
+            await query(
+                `INSERT INTO events (id, data, is_current, updated_at) VALUES ($1, $2, 0, now())
+                 ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+                [event.id, JSON.stringify(event)],
+            );
+            // The first event ever saved becomes the current one.
+            const { rows } = await query('SELECT COUNT(*) AS n FROM events WHERE is_current = 1');
+            if (makeCurrent || Number(rows[0].n) === 0) {
+                await query('UPDATE events SET is_current = CASE WHEN id = $1 THEN 1 ELSE 0 END', [event.id]);
+            }
+        },
+        async setCurrentEvent(id) {
+            if (!(await this.getEvent(id))) return false;
+            await query('UPDATE events SET is_current = CASE WHEN id = $1 THEN 1 ELSE 0 END', [id]);
+            return true;
+        },
+
         async headcount(eventId) {
             const { rows } = await query(
                 `SELECT COALESCE(SUM(adults + children + infants), 0) AS people

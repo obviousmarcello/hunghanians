@@ -584,6 +584,17 @@ html.js:not([data-event-state]) [data-when] {
     color: var(--muted);
 }
 
+.reg-note {
+    margin-bottom: var(--space-s);
+    padding: var(--space-xs) var(--space-s);
+    border-left: 6px solid var(--red);
+    font-weight: 700;
+}
+
+html[data-registration="closed"] .js-register {
+    display: none;
+}
+
 .event-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1309,6 +1320,197 @@ dialog::backdrop {
 
     .mission-list li {
         grid-template-columns: 2.6rem 1fr;
+    }
+}
+
+/* ---------- Admin page ---------- */
+
+.admin-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+}
+
+.admin-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--step-1);
+}
+
+.admin-main {
+    padding-block: var(--space-xl) var(--space-2xl);
+}
+
+.admin-heading {
+    font-size: var(--step-4);
+    margin-bottom: var(--space-s);
+}
+
+.admin-intro {
+    max-width: 60ch;
+    margin-bottom: var(--space-l);
+}
+
+.admin-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr);
+    gap: var(--space-l);
+    align-items: start;
+}
+
+.admin-card {
+    padding: var(--space-l);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: #fff;
+}
+
+.admin-card h1,
+.admin-card h2 {
+    font-size: var(--step-2);
+    margin-bottom: var(--space-s);
+}
+
+.admin-login {
+    max-width: 520px;
+    margin-inline: auto;
+}
+
+.admin-login p {
+    margin-bottom: var(--space-s);
+}
+
+.admin-list ul {
+    list-style: none;
+    display: grid;
+    gap: var(--space-2xs);
+    margin-bottom: var(--space-s);
+}
+
+.admin-event {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3xs);
+    width: 100%;
+    min-height: 56px;
+    padding: var(--space-2xs) var(--space-xs);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.admin-event:hover {
+    background: rgba(21, 19, 15, 0.06);
+}
+
+.admin-event[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.admin-event[aria-pressed="true"] .badge {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.admin-card fieldset {
+    margin-bottom: var(--space-m);
+    padding: 0;
+    border: none;
+}
+
+.admin-card legend {
+    margin-bottom: var(--space-xs);
+    padding: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--step-1);
+}
+
+.admin-card legend small,
+.admin-card label small {
+    font-family: var(--font-body);
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.admin-note {
+    margin-bottom: var(--space-s);
+    color: var(--muted);
+    font-size: var(--step--1);
+}
+
+.admin-short {
+    max-width: 8rem;
+}
+
+.admin-summary {
+    margin-bottom: var(--space-m);
+    padding: var(--space-xs) var(--space-s);
+    border-left: 6px solid var(--gold);
+    background: rgba(244, 180, 0, 0.14);
+    font-weight: 700;
+}
+
+.tier {
+    display: grid;
+    grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(90px, 1fr)) auto;
+    gap: var(--space-xs);
+    align-items: end;
+    margin-bottom: var(--space-xs);
+}
+
+.tier .form-group {
+    margin-bottom: 0;
+}
+
+.admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-top: var(--space-m);
+}
+
+.admin-status {
+    position: sticky;
+    bottom: var(--space-s);
+    margin-top: var(--space-m);
+    font-weight: 700;
+}
+
+.admin-status:not(:empty) {
+    padding: var(--space-xs) var(--space-s);
+    border: 2px solid var(--green);
+    border-radius: var(--radius);
+    background: #fff;
+    color: var(--green);
+}
+
+.admin-status.is-error {
+    border-color: var(--red-dark);
+    color: var(--red-dark);
+}
+
+.form-group input[aria-invalid="true"] {
+    border-color: var(--red-dark);
+}
+
+@media (max-width: 860px) {
+    .admin-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .tier {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .tier .form-group:first-child {
+        grid-column: 1 / -1;
     }
 }
 

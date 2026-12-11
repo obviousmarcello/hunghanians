@@ -62,7 +62,7 @@
             <div class="hero-copy">
                 <h1 class="hero-title">Akwaaba</h1>
                 <p class="hero-lead" data-when="upcoming live" data-en="Food, music and people from home. Come to the Get Together." data-hu="Ételek, zene és otthoni arcok. Gyere el a ghánai találkozóra.">Food, music and people from home. Come to the Get Together.</p>
-                <p class="hero-lead" data-when="past" data-en="Welcome. We are Ghanaians in Hungary. This August we spent a weekend together, and the photos are up." data-hu="Isten hozott! Magyarországon élő ghánaiak vagyunk. Idén augusztusban együtt töltöttünk egy hétvégét, a fotók már fent vannak.">Welcome. We are Ghanaians in Hungary. This August we spent a weekend together, and the photos are up.</p>
+                <p class="hero-lead" data-when="past" data-en="Welcome. We are Ghanaians in Hungary. Our last Get Together is over, and the photos are up." data-hu="Isten hozott! Magyarországon élő ghánaiak vagyunk. A legutóbbi találkozónk véget ért, a fotók már fent vannak.">Welcome. We are Ghanaians in Hungary. Our last Get Together is over, and the photos are up.</p>
                 <div class="hero-actions">
                     <a href="https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview" target="_blank" rel="noopener noreferrer" class="btn btn--primary js-register" data-when="upcoming live" data-en="Register" data-hu="Regisztráció">Register</a>
                     <a href="#event" class="btn btn--on-green" data-when="upcoming live" data-en="When and where" data-hu="Mikor és hol">When and where</a>
@@ -91,7 +91,7 @@
                     <p class="when-place">Inárcs, Szőlőhegy, 2365 (KEMP)</p>
                     <p class="when-status" id="whenStatus" role="timer" aria-live="off"></p>
                     <div class="when-actions">
-                        <a class="btn btn--small btn--outline" href="https://www.google.com/maps/search/?api=1&amp;query=Kelet-Eur%C3%B3pa%20Misszi%C3%B3%20In%C3%A1rcs" target="_blank" rel="noopener noreferrer" data-en="Open in Google Maps" data-hu="Megnyitás a Google Térképen">Open in Google Maps</a>
+                        <a class="btn btn--small btn--outline" data-maps-link href="https://www.google.com/maps/search/?api=1&amp;query=Kelet-Eur%C3%B3pa%20Misszi%C3%B3%20In%C3%A1rcs" target="_blank" rel="noopener noreferrer" data-en="Open in Google Maps" data-hu="Megnyitás a Google Térképen">Open in Google Maps</a>
                         <button type="button" class="btn btn--small btn--text" id="showMap" aria-controls="mapWrapper" aria-expanded="false" data-en="Show map here" data-hu="Térkép mutatása">Show map here</button>
                     </div>
                     <!-- The map only loads on request: faster page, and no Google request until the visitor asks for it. -->
@@ -102,6 +102,7 @@
                 <div class="event-detail">
                     <div data-when="upcoming live">
                         <h3 data-en="How to join" data-hu="Hogyan csatlakozz">How to join</h3>
+                        <p class="reg-note" id="regNote" role="status" hidden></p>
                         <ol class="steps">
                             <li data-en="Fill in the registration form. It takes 3 minutes, and it tells us how much food and drink to plan." data-hu="Töltsd ki a regisztrációs űrlapot. 3 percet vesz igénybe, és ebből tudjuk, mennyi ételt és italt tervezzünk.">Fill in the registration form. It takes 3 minutes, and it tells us how much food and drink to plan.</li>
                             <li data-en="Pay by bank transfer within 5 days. Without payment we can't confirm your spot." data-hu="Utald át a díjat banki átutalással 5 napon belül. Fizetés nélkül nem tudjuk megerősíteni a helyedet.">Pay by bank transfer within 5 days. Without payment we can't confirm your spot.</li>
@@ -123,7 +124,7 @@
                         <div class="event-actions">
                             <!-- Opens the built-in registration form when the backend is running; otherwise falls back to Google Forms. -->
                             <a href="https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview" target="_blank" rel="noopener noreferrer" class="btn btn--primary js-register" data-en="Register now" data-hu="Regisztrálok">Register now</a>
-                            <a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" class="btn btn--outline" data-en="Facebook event" data-hu="Facebook esemény">Facebook event</a>
+                            <a href="https://www.facebook.com/events/1213001733667469/" data-facebook target="_blank" rel="noopener noreferrer" class="btn btn--outline" data-en="Facebook event" data-hu="Facebook esemény">Facebook event</a>
                         </div>
                     </div>
 
@@ -215,7 +216,7 @@
                     <p class="contact-lead" data-en="A question, an idea, or you want to help organise the next one? We read everything." data-hu="Kérdésed van, ötleted, vagy segítenél a következő szervezésében? Mindent elolvasunk.">A question, an idea, or you want to help organise the next one? We read everything.</p>
                     <ul class="contact-links">
                         <li><a href="mailto:hunghanians@gmail.com">hunghanians@gmail.com</a></li>
-                        <li><a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
+                        <li><a href="https://www.facebook.com/events/1213001733667469/" data-facebook target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
                     </ul>
                     <!-- Remove `hidden` and fill in a real name and WhatsApp number: people answer a person faster than a form. -->
                     <div class="contact-person" hidden>
@@ -269,7 +270,7 @@
             <ul class="footer-links">
                 <li><a href="mailto:hunghanians@gmail.com">hunghanians@gmail.com</a></li>
                 <!-- Add the Facebook page / Instagram profile links here when available. -->
-                <li><a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
+                <li><a href="https://www.facebook.com/events/1213001733667469/" data-facebook target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
             </ul>
             <p class="footer-note">&copy; <span id="year">2026</span> Hunghanians &middot; <span data-en="Ghanaians in Hungary" data-hu="Ghánaiak Magyarországon">Ghanaians in Hungary</span></p>
         </div>

@@ -8,7 +8,8 @@ export { createResilientStorage, ServiceUnavailableError } from './resilient.js'
  *   ping, close,
  *   createMessage, listMessages, setMessageHandled,
  *   createRegistration (throws DuplicateError), getRegistration, listRegistrations,
- *   setRegistrationStatus, registrationSummary, headcount
+ *   setRegistrationStatus, registrationSummary, headcount,
+ *   listEvents, getEvent, getCurrentEvent, saveEvent, setCurrentEvent
  */
 export async function openStorage(database) {
     if (database.client === 'mysql') {

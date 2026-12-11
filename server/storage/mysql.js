@@ -41,6 +41,15 @@ const MIGRATIONS = [
             KEY idx_registrations_event (event_id, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
+    [
+        // Events edited from the admin page. `data` is the event as JSON (see server/event.js).
+        `CREATE TABLE IF NOT EXISTS events (
+            id          VARCHAR(100) NOT NULL PRIMARY KEY,
+            data        TEXT         NOT NULL,
+            is_current  TINYINT(1)   NOT NULL DEFAULT 0,
+            updated_at  DATETIME(3)  NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
 ];
 
 const ER_DUP_ENTRY = 1062;
@@ -187,6 +196,43 @@ export async function openMysql({ host, port, user, password, database, ssl }) {
                 totalFee: Number(r.totalFee),
             }));
         },
+        async listEvents() {
+            const rows = await query(
+                'SELECT id, data, is_current, updated_at FROM events ORDER BY is_current DESC, updated_at DESC',
+            );
+            return rows.map((r) => ({
+                id: r.id,
+                current: Number(r.is_current) === 1,
+                updatedAt: toIso(r.updated_at),
+                data: JSON.parse(r.data),
+            }));
+        },
+        async getEvent(id) {
+            const rows = await query('SELECT data FROM events WHERE id = ?', [id]);
+            return rows[0] ? JSON.parse(rows[0].data) : null;
+        },
+        async getCurrentEvent() {
+            const rows = await query('SELECT data FROM events WHERE is_current = 1');
+            return rows[0] ? JSON.parse(rows[0].data) : null;
+        },
+        async saveEvent(event, { makeCurrent = false } = {}) {
+            await query(
+                `INSERT INTO events (id, data, is_current, updated_at) VALUES (?, ?, 0, ?)
+                 ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = VALUES(updated_at)`,
+                [event.id, JSON.stringify(event), toSqlDate(new Date())],
+            );
+            // The first event ever saved becomes the current one.
+            const [{ n }] = await query('SELECT COUNT(*) AS n FROM events WHERE is_current = 1');
+            if (makeCurrent || Number(n) === 0) {
+                await query('UPDATE events SET is_current = CASE WHEN id = ? THEN 1 ELSE 0 END', [event.id]);
+            }
+        },
+        async setCurrentEvent(id) {
+            if (!(await this.getEvent(id))) return false;
+            await query('UPDATE events SET is_current = CASE WHEN id = ? THEN 1 ELSE 0 END', [id]);
+            return true;
+        },
+
         async headcount(eventId) {
             const rows = await query(
                 `SELECT COALESCE(SUM(adults + children + infants), 0) AS people
