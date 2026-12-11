@@ -17,8 +17,8 @@ function firstEnv(env, names) {
 }
 
 /**
- * MySQL is used when DATABASE_URL (mysql://user:pass@host:port/db) or a MySQL host
- * variable is set; otherwise a local SQLite file. Several common variable names are
+ * PostgreSQL is used for a postgres:// DATABASE_URL (Supabase). MySQL is used when
+ * DATABASE_URL is mysql://user:pass@host:port/db or a MySQL host variable is set; otherwise a local SQLite file. Several common variable names are
  * accepted because hosting providers differ (e.g. GoDaddy injects the credentials of
  * its managed database as environment variables).
  */
@@ -40,16 +40,17 @@ export function databaseConfig(env = process.env) {
         } catch {
             throw new Error('DATABASE_URL is not a valid URL');
         }
-        if (url.protocol !== 'mysql:') {
-            throw new Error(`DATABASE_URL must start with mysql:// (got ${url.protocol}//)`);
+        const isPostgres = url.protocol === 'postgres:' || url.protocol === 'postgresql:';
+        if (url.protocol !== 'mysql:' && !isPostgres) {
+            throw new Error(`DATABASE_URL must start with mysql:// or postgres:// (got ${url.protocol}//)`);
         }
         return {
-            client: 'mysql',
+            client: isPostgres ? 'postgres' : 'mysql',
             host: url.hostname,
-            port: url.port ? Number(url.port) : 3306,
+            port: url.port ? Number(url.port) : isPostgres ? 5432 : 3306,
             user: decodeURIComponent(url.username),
             password: decodeURIComponent(url.password),
-            database: decodeURIComponent(url.pathname.slice(1)),
+            database: decodeURIComponent(url.pathname.slice(1)) || (isPostgres ? 'postgres' : ''),
             ssl,
             source: ['DATABASE_URL'],
         };

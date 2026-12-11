@@ -1,0 +1,60 @@
+-- What was applied to the Supabase project "hunghanians" (migration hunghanians_initial_schema).
+-- The tables below are also created by server/storage/postgres.js when it connects as an owner,
+-- so a fresh Supabase project can be set up by running this file in the SQL editor.
+-- Replace the password before running, and never commit a real one.
+
+CREATE TABLE IF NOT EXISTS public.messages (
+    id          SERIAL        PRIMARY KEY,
+    created_at  TIMESTAMPTZ   NOT NULL,
+    name        VARCHAR(100)  NOT NULL,
+    email       VARCHAR(254)  NOT NULL,
+    subject     VARCHAR(200)  NOT NULL,
+    message     TEXT          NOT NULL,
+    lang        VARCHAR(5)    NOT NULL DEFAULT 'en',
+    handled     SMALLINT      NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS public.registrations (
+    id          SERIAL        PRIMARY KEY,
+    created_at  TIMESTAMPTZ   NOT NULL,
+    event_id    VARCHAR(100)  NOT NULL,
+    name        VARCHAR(100)  NOT NULL,
+    email       VARCHAR(254)  NOT NULL,
+    phone       VARCHAR(40)   NULL,
+    adults      SMALLINT      NOT NULL,
+    children    SMALLINT      NOT NULL DEFAULT 0,
+    infants     SMALLINT      NOT NULL DEFAULT 0,
+    notes       TEXT          NULL,
+    lang        VARCHAR(5)    NOT NULL DEFAULT 'en',
+    total_fee   INTEGER       NOT NULL,
+    currency    CHAR(3)       NOT NULL,
+    status      VARCHAR(10)   NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'paid', 'cancelled')),
+    CONSTRAINT uq_registrations_event_email UNIQUE (event_id, email)
+);
+CREATE INDEX IF NOT EXISTS idx_registrations_event ON public.registrations (event_id, status);
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.schema_migrations (
+    version    INTEGER      NOT NULL PRIMARY KEY,
+    applied_at TIMESTAMPTZ  NOT NULL
+);
+ALTER TABLE public.schema_migrations ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.schema_migrations (version, applied_at) VALUES (1, now()) ON CONFLICT DO NOTHING;
+
+-- Supabase's public API keys (anon, authenticated) must never see this data.
+REVOKE ALL ON public.messages, public.registrations, public.schema_migrations FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.messages_id_seq, public.registrations_id_seq FROM anon, authenticated;
+
+-- The website connects as this role only (least privilege).
+CREATE ROLE hh_app LOGIN PASSWORD 'CHANGE-ME';
+GRANT USAGE ON SCHEMA public TO hh_app;
+GRANT SELECT, INSERT, UPDATE ON public.messages, public.registrations TO hh_app;
+GRANT SELECT ON public.schema_migrations TO hh_app;
+GRANT USAGE, SELECT ON SEQUENCE public.messages_id_seq, public.registrations_id_seq TO hh_app;
+
+CREATE POLICY hh_app_all ON public.messages FOR ALL TO hh_app USING (true) WITH CHECK (true);
+CREATE POLICY hh_app_all ON public.registrations FOR ALL TO hh_app USING (true) WITH CHECK (true);
+CREATE POLICY hh_app_read ON public.schema_migrations FOR SELECT TO hh_app USING (true);

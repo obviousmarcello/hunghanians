@@ -15,6 +15,10 @@ export async function openStorage(database) {
         const { openMysql } = await import('./mysql.js');
         return openMysql(database);
     }
+    if (database.client === 'postgres') {
+        const { openPostgres } = await import('./postgres.js');
+        return openPostgres(database);
+    }
     const { openSqlite } = await import('./sqlite.js');
     return openSqlite(database.path);
 }

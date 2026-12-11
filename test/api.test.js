@@ -56,6 +56,22 @@ if (process.env.TEST_MYSQL_URL) {
     ]);
 }
 
+if (process.env.TEST_POSTGRES_URL) {
+    const pgConfig = databaseConfig({ DATABASE_URL: process.env.TEST_POSTGRES_URL });
+    BACKENDS.push([
+        'PostgreSQL',
+        async () => {
+            const { default: pg } = await import('pg');
+            const { host, port, user, password, database } = pgConfig;
+            const conn = new pg.Client({ host, port, user, password, database });
+            await conn.connect();
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, schema_migrations');
+            await conn.end();
+            return openStorage(pgConfig);
+        },
+    ]);
+}
+
 for (const [backendName, openDb] of BACKENDS) {
 describe(`API (${backendName})`, () => {
     let server;
@@ -388,8 +404,16 @@ describe('database configuration', () => {
         );
     });
 
-    test('rejects a non-MySQL DATABASE_URL', () => {
-        assert.throws(() => databaseConfig({ DATABASE_URL: 'postgres://u:p@h/db' }), /mysql:\/\//);
+    test('parses a PostgreSQL DATABASE_URL (Supabase pooler user names contain a dot)', () => {
+        const cfg = databaseConfig({ DATABASE_URL: 'postgresql://app.abc123:p%40ss@pooler.example.com:6543/postgres' });
+        assert.deepEqual(
+            { client: cfg.client, host: cfg.host, port: cfg.port, user: cfg.user, password: cfg.password, database: cfg.database },
+            { client: 'postgres', host: 'pooler.example.com', port: 6543, user: 'app.abc123', password: 'p@ss', database: 'postgres' },
+        );
+    });
+
+    test('rejects a DATABASE_URL that is neither MySQL nor PostgreSQL', () => {
+        assert.throws(() => databaseConfig({ DATABASE_URL: 'sqlite://x' }), /mysql:\/\/ or postgres:\/\//);
     });
 
     test('accepts the common MySQL variable names and reports which were used', () => {

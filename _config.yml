@@ -8,6 +8,10 @@ exclude:
   - node_modules/
   - package.json
   - package-lock.json
+  - api/
+  - supabase/
+  - public/
+  - vercel.json
   - Dockerfile
   - .dockerignore
   - .env.example

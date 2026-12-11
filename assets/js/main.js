@@ -18,8 +18,8 @@
             sending: 'Sending...',
             genericError: 'Oops! There was a problem sending your message. Please try again.',
             invalidForm: 'Please fill in all required fields correctly.',
-            eventLive: 'The Get Together is happening now! 🎉',
-            eventEnded: 'This event has ended. Thank you for celebrating with us — see you next year!',
+            eventLive: 'The Get Together is happening now.',
+            daysToGo: (n) => (n === 1 ? '1 day to go' : `${n} days to go`),
             total: (amount) => `Total to pay: ${amount}`,
             earlybirdLeft: (days) => (days <= 1 ? 'Earlybird ends today' : `Earlybird · ${days} days left`),
             earlybirdEnded: 'Earlybird offer ended',
@@ -34,8 +34,8 @@
             sending: 'Küldés...',
             genericError: 'Hoppá! Hiba történt az üzenet küldésekor. Kérlek, próbáld újra.',
             invalidForm: 'Kérjük, töltsd ki helyesen az összes kötelező mezőt.',
-            eventLive: 'A találkozó most zajlik! 🎉',
-            eventEnded: 'Az esemény véget ért. Köszönjük, hogy velünk ünnepeltél — jövőre találkozunk!',
+            eventLive: 'A találkozó most zajlik.',
+            daysToGo: (n) => `${n} nap van hátra`,
             total: (amount) => `Fizetendő összeg: ${amount}`,
             earlybirdLeft: (days) => (days <= 1 ? 'Az earlybird ma lejár' : `Earlybird · még ${days} nap`),
             earlybirdEnded: 'Az earlybird ajánlat lejárt',
@@ -108,13 +108,10 @@
         const links = $('#navLinks');
         let menuOpen = false;
 
-        const updateSolid = () => nav.classList.toggle('is-solid', menuOpen || window.scrollY > 40);
-
         const setOpen = (open) => {
             menuOpen = open;
             links.classList.toggle('open', open);
             toggle.setAttribute('aria-expanded', String(open));
-            updateSolid();
         };
 
         toggle.addEventListener('click', () => setOpen(!menuOpen));
@@ -125,9 +122,6 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && menuOpen) setOpen(false);
         });
-
-        window.addEventListener('scroll', updateSolid, { passive: true });
-        updateSolid();
 
         // Highlight the nav link of the section currently in view.
         const navLinks = new Map($$('a[href^="#"]', links).map((a) => [a.getAttribute('href').slice(1), a]));
@@ -146,72 +140,15 @@
         });
     }
 
-    /* ------------------------------------------------------ hero parallax */
-
-    function initParallax() {
-        const hero = $('.hero');
-        const img = $('.hero-media img');
-        if (!hero || !img) return;
-
-        let ticking = false;
-        const update = () => {
-            ticking = false;
-            const y = window.scrollY;
-            if (reducedMotion.matches || y > hero.offsetHeight) return;
-            img.style.transform = `translate3d(0, ${y * 0.3}px, 0) scale(1.05)`;
-        };
-        window.addEventListener(
-            'scroll',
-            () => {
-                if (!ticking) {
-                    ticking = true;
-                    requestAnimationFrame(update);
-                }
-            },
-            { passive: true },
-        );
-        update();
-    }
-
-    /* ------------------------------------------------------- scroll reveal */
-
-    function initReveal() {
-        const items = $$('.reveal');
-        if (!('IntersectionObserver' in window) || reducedMotion.matches) {
-            items.forEach((el) => el.classList.add('is-visible'));
-            return;
-        }
-
-        // Stagger siblings that reveal together (e.g. cards in a grid).
-        const groups = new Map();
-        items.forEach((el) => {
-            const siblings = groups.get(el.parentElement) || [];
-            el.style.setProperty('--reveal-delay', `${Math.min(siblings.length, 6) * 0.08}s`);
-            siblings.push(el);
-            groups.set(el.parentElement, siblings);
-        });
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (!entry.isIntersecting) return;
-                    entry.target.classList.add('is-visible');
-                    observer.unobserve(entry.target);
-                });
-            },
-            { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
-        );
-        items.forEach((el) => observer.observe(el));
-    }
-
-    /* ----------------------------------------------------------- countdown */
+    /* -------------------------------------------------------- event state */
+    // Sets html[data-event-state] to upcoming, live or past; the CSS shows and
+    // hides the matching parts of the page, so it changes by itself after the event.
 
     const countdown = {
         el: null,
         start: NaN,
         end: NaN,
         timer: null,
-        last: {},
 
         init() {
             this.el = $('#countdown');
@@ -226,42 +163,24 @@
             if (Number.isNaN(this.end)) this.end = this.start + 24 * 60 * 60 * 1000;
             clearInterval(this.timer);
             this.render();
-            if (Date.now() < this.end) this.timer = setInterval(() => this.render(), 1000);
+            if (Date.now() < this.end) this.timer = setInterval(() => this.render(), 60000);
         },
 
         render() {
             if (Number.isNaN(this.start)) return;
             const now = Date.now();
-            const clock = $('.countdown-clock', this.el);
-            const status = $('.countdown-status', this.el);
+            const status = $('#whenStatus', this.el);
+            const state = now < this.start ? 'upcoming' : now < this.end ? 'live' : 'past';
+            document.documentElement.dataset.eventState = state;
 
-            if (now < this.start) {
-                clock.hidden = false;
-                status.hidden = true;
-                const distance = this.start - now;
-                const parts = {
-                    days: String(Math.floor(distance / 86400000)),
-                    hours: String(Math.floor((distance % 86400000) / 3600000)).padStart(2, '0'),
-                    minutes: String(Math.floor((distance % 3600000) / 60000)).padStart(2, '0'),
-                    seconds: String(Math.floor((distance % 60000) / 1000)).padStart(2, '0'),
-                };
-                for (const [unit, value] of Object.entries(parts)) {
-                    if (this.last[unit] === value) continue;
-                    const node = $(`[data-unit="${unit}"]`, this.el);
-                    node.textContent = value;
-                    // Restart the "roll" animation on each change.
-                    node.classList.remove('is-ticking');
-                    void node.offsetWidth;
-                    node.classList.add('is-ticking');
-                    this.last[unit] = value;
-                }
-                return;
+            if (state === 'upcoming') {
+                status.textContent = t('daysToGo')(Math.ceil((this.start - now) / 86400000));
+            } else if (state === 'live') {
+                status.textContent = t('eventLive');
+            } else {
+                status.textContent = '';
+                clearInterval(this.timer);
             }
-
-            clock.hidden = true;
-            status.hidden = false;
-            status.textContent = now < this.end ? t('eventLive') : t('eventEnded');
-            if (now >= this.end) clearInterval(this.timer);
         },
     };
 
@@ -288,7 +207,7 @@
         },
 
         render() {
-            const badge = $('#earlybirdBadge', this.card);
+            const badge = $('#earlybirdBadge');
             if (!Number.isNaN(this.until)) {
                 const daysLeft = Math.ceil((this.until - Date.now()) / 86400000);
                 badge.textContent = daysLeft > 0 ? t('earlybirdLeft')(daysLeft) : t('earlybirdEnded');
@@ -332,7 +251,7 @@
     // Photos come from assets/data/gallery.json, which `npm run gallery` writes.
 
     const GALLERY_URL = 'assets/data/gallery.json';
-    const FEATURED_LAYOUT = ['gallery-item--feature', '', '', 'gallery-item--wide', 'gallery-item--wide', 'gallery-item--wide'];
+    const FEATURED_LAYOUT = ['gallery-item--feature', '', '', '', ''];
     const PAGE_SIZE = 40;
 
     let galleryData = null;
@@ -356,7 +275,7 @@
         tile.className = className;
         tile.style.setProperty('--w', photo.width);
         tile.style.setProperty('--h', photo.height);
-        tile.style.backgroundColor = photo.color;
+        tile.style.setProperty('--ph', photo.color);
 
         const img = document.createElement('img');
         img.src = photo.src[480];
@@ -453,7 +372,7 @@
         },
     };
 
-    /** Homepage: up to six photos (those with a "featured" position first, then the newest). */
+    /** Homepage: up to five photos (those with a "featured" position first, then the newest). */
     async function initFeaturedGallery() {
         const grid = $('#galleryGrid');
         if (!grid) return;
@@ -480,7 +399,7 @@
                     const tile = createTile(
                         photo,
                         `gallery-item ${FEATURED_LAYOUT[i]}`.trim(),
-                        i === 0 ? '(max-width: 820px) 80vw, 50vw' : '(max-width: 820px) 80vw, 25vw',
+                        i === 0 ? '(max-width: 860px) 100vw, 50vw' : '(max-width: 860px) 50vw, 25vw',
                     );
                     tile.addEventListener('click', () => lightbox.open(shown, i));
                     return tile;
@@ -488,7 +407,7 @@
             );
             if (viewAll) {
                 viewAll.hidden = data.photos.length <= shown.length;
-                $('span', viewAll).textContent = t('viewAllPhotos')(data.photos.length);
+                viewAll.textContent = t('viewAllPhotos')(data.photos.length);
             }
         };
         render();
@@ -622,19 +541,6 @@
             const show = wrapper.hidden;
             wrapper.hidden = !show;
             button.setAttribute('aria-expanded', String(show));
-        });
-    }
-
-    /* ----------------------------------------------------------------- FAQ */
-
-    function initFaq() {
-        const questions = $$('.faq-question');
-        questions.forEach((q) => {
-            q.addEventListener('click', () => {
-                const wasOpen = q.getAttribute('aria-expanded') === 'true';
-                questions.forEach((other) => other.setAttribute('aria-expanded', 'false'));
-                q.setAttribute('aria-expanded', String(!wasOpen));
-            });
         });
     }
 
@@ -793,14 +699,11 @@
 
         initLanguageSwitcher();
         initNavigation();
-        initParallax();
-        initReveal();
         countdown.init();
         pricing.init();
         initDialogs();
         initGallery();
         initMap();
-        initFaq();
 
         const backendReady = detectBackend();
         initContactForm(backendReady);
