@@ -26,9 +26,9 @@ const event = loadEvent(config.eventConfigPath);
 const mailer = createMailer(config.smtp);
 
 const { database } = config;
-if (database.client === 'mysql') {
+if (database.client === 'mysql' || database.client === 'postgres') {
     // Only variable names are logged, never values.
-    console.info(`Database: MySQL at ${database.host}:${database.port}/${database.database} (from ${database.source.join(', ')})`);
+    console.info(`Database: ${database.client === 'mysql' ? 'MySQL' : 'PostgreSQL'} at ${database.host}:${database.port}/${database.database} (from ${database.source.join(', ')})`);
 } else if (database.client === 'sqlite') {
     console.info(`Database: SQLite file ${database.path}`);
 }

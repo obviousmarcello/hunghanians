@@ -190,6 +190,37 @@ database. Its disk should not be relied on for data, so **the app must use that 
 6. Back up the database regularly (for example with an export from GoDaddy's database tools), and download the
    registrations CSV from the admin API before the event.
 
+### Vercel + Supabase
+
+The site is a static front end (`index.html`, `gallery.html`, `assets/`) plus an Express API. On Vercel the
+front end is served from the CDN and the API runs as one serverless function (`api/index.js`); the data
+lives in a Supabase Postgres database. `vercel.json` holds the settings, so nothing needs configuring in
+the Vercel dashboard except the environment variables.
+
+1. **Database (done once).** `supabase/setup.sql` documents what was created in the Supabase project:
+   the `messages` and `registrations` tables with row level security, no access for Supabase's public
+   keys, and a login role `hh_app` that the website uses. Give that role your own password in the
+   Supabase SQL editor: `ALTER ROLE hh_app WITH PASSWORD '<a long random password>';`
+2. **Vercel project.** Vercel dashboard → Add New → Project → import `obviousmarcello/hunghanians`
+   (production branch `main`). Leave the framework as "Other"; the build settings come from `vercel.json`.
+3. **Environment variables** (Project → Settings → Environment Variables):
+   * `DATABASE_URL`: from Supabase → Connect → "Transaction pooler" (it works from Vercel, direct
+     connections are IPv6 only). Replace the user with `hh_app.<project-ref>` and the password with the
+     one from step 1, e.g. `postgresql://hh_app.<project-ref>:<password>@<pooler host>:6543/postgres`.
+     URL-encode special characters in the password.
+   * `DB_SSL=true` and `DB_SSL_REJECT_UNAUTHORIZED=false` (Supabase's pooler certificate is not in
+     Node's trust store, so the connection is encrypted but the certificate is not verified).
+   * `TRUST_PROXY=1`, `ADMIN_TOKEN` (16+ characters), `ORGANIZER_EMAIL` and the `SMTP_*` / `MAIL_FROM`
+     settings. Without `SMTP_HOST` emails are only logged, so the organiser gets nothing.
+4. **Check** `https://<project>.vercel.app/api/health` returns `{"status":"ok","database":"postgres"}`,
+   then send a test message from the contact form.
+5. **Domain.** Add `hunghanians.hu` under Project → Settings → Domains and change the DNS records as
+   Vercel shows. Remove the domain from GitHub Pages and GoDaddy afterwards.
+
+Notes: the rate limiter keeps its counters in memory, so on Vercel it limits per function instance rather
+than globally. Photos are added the same way as before (the GitHub Action commits them to `main`, and
+Vercel redeploys). The Docker and GoDaddy options below keep working with SQLite or MySQL.
+
 ### If the server stops working
 
 The website keeps running even when the database is unreachable or misconfigured: the server connects to

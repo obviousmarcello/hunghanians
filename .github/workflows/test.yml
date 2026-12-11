@@ -25,9 +25,24 @@ jobs:
           --health-timeout=5s
           --health-retries=20
 
+      # Real PostgreSQL, matching Supabase.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hunghanians_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     env:
-      # The suite runs once against SQLite and once against this database.
+      # The suite runs against SQLite, and also against these databases.
       TEST_MYSQL_URL: mysql://root:root@127.0.0.1:3306/hunghanians_test
+      TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/hunghanians_test
 
     steps:
       - uses: actions/checkout@v4
