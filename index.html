@@ -3,21 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hunghanians - Roots. Connect.</title>
-    <meta name="description" content="Hunghanians celebrates Ghanaian culture and community in Hungary. Join our annual Get Together in August.">
-    <meta property="og:title" content="Hunghanians - Roots. Connect.">
-    <meta property="og:description" content="Celebrating Ghanaian Culture &amp; Community in Hungary">
+    <title>Hunghanians - Ghanaians in Hungary</title>
+    <meta name="description" content="Hunghanians is the Ghanaian community in Hungary. Food, music and friends at our annual Get Together every August.">
+    <meta property="og:title" content="Hunghanians - Ghanaians in Hungary">
+    <meta property="og:description" content="Akwaaba! The Ghanaian community in Hungary.">
     <meta property="og:image" content="https://hunghanians.hu/assets/images/hero/hero-1200.jpg">
     <meta property="og:url" content="https://hunghanians.hu/">
-    <meta name="theme-color" content="#0b3a26">
+    <meta name="theme-color" content="#0a5c36">
     <link rel="icon" href="assets/images/logo.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" integrity="sha512-z3gLpd7yknf1YoNbCzqRKc4qyor8gaKU1qmn+CShxbuBusANI9QpRohGBreCFkKxLhei6S9CQXFEbbKuqLg0DA==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="preload" as="image" href="assets/images/hero/hero-mobile.jpg" media="(max-width: 700px)">
-    <link rel="preload" as="image" href="assets/images/hero/hero-1680.jpg" imagesrcset="assets/images/hero/hero-1200.jpg 1200w, assets/images/hero/hero-1680.jpg 1680w" imagesizes="100vw" media="(min-width: 701px)">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;700;800&display=swap">
+    <link rel="preload" as="image" href="assets/images/hero/hero-mobile.jpg" media="(max-width: 860px)">
+    <link rel="preload" as="image" href="assets/images/hero/hero-1200.jpg" media="(min-width: 861px)">
     <link rel="stylesheet" href="assets/css/styles.css">
     <script src="assets/js/main.js" defer></script>
 </head>
@@ -25,15 +24,19 @@
     <!--
         Translations: any element with data-en / data-hu attributes gets its text
         swapped by the language switcher. Only put them on elements that contain
-        plain text (no icons or child elements) - wrap the text in a <span> instead.
+        plain text (no child elements) - wrap the text in a <span> instead.
+
+        Event state: elements with data-when="upcoming live" or data-when="past"
+        show only in that state. main.js works the state out from the dates on
+        #countdown (or from the backend, if it is running), so the page changes
+        by itself when the event is over. Update the dates once a year.
     -->
     <a class="skip-link" href="#main" data-en="Skip to content" data-hu="Ugrás a tartalomra">Skip to content</a>
 
     <header class="nav" id="nav">
         <nav class="nav-content" aria-label="Main navigation">
             <a href="#home" class="nav-logo" aria-label="Hunghanians - home">
-                <img src="assets/images/logo-light.png" alt="" class="logo logo--light" width="576" height="130">
-                <img src="assets/images/logo-dark.png" alt="" class="logo logo--dark" width="576" height="130">
+                <img src="assets/images/logo-dark.png" alt="" width="576" height="130">
             </a>
             <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">
                 <span></span>
@@ -42,13 +45,12 @@
             </button>
             <ul class="nav-links" id="navLinks">
                 <li><a href="#event" data-en="Event" data-hu="Esemény">Event</a></li>
-                <li><a href="#gallery" data-en="Gallery" data-hu="Galéria">Gallery</a></li>
-                <li><a href="#community" data-en="Mission" data-hu="Küldetés">Mission</a></li>
-                <li hidden><a href="#faq" data-en="FAQ" data-hu="GYIK">FAQ</a></li>
+                <li><a href="gallery.html" data-en="Gallery" data-hu="Galéria">Gallery</a></li>
+                <li><a href="#community" data-en="What we do" data-hu="Mit csinálunk">What we do</a></li>
                 <li><a href="#contact" data-en="Contact" data-hu="Kapcsolat">Contact</a></li>
                 <li class="language-switcher" role="group" aria-label="Language">
-                    <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
-                    <button type="button" class="lang-btn" data-lang="hu" aria-pressed="false">HU</button>
+                    <button type="button" class="lang-btn" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+                    <button type="button" class="lang-btn" data-lang="hu" lang="hu" aria-label="Magyar" aria-pressed="false">HU</button>
                 </li>
             </ul>
         </nav>
@@ -57,118 +59,55 @@
     <main id="main">
         <!-- ============================== HERO ============================== -->
         <section class="hero" id="home">
-            <picture class="hero-media">
-                <source media="(max-width: 700px)" srcset="assets/images/hero/hero-mobile.jpg">
-                <img src="assets/images/hero/hero-1680.jpg"
-                     srcset="assets/images/hero/hero-1200.jpg 1200w, assets/images/hero/hero-1680.jpg 1680w"
-                     sizes="100vw" alt="" fetchpriority="high" decoding="async">
-            </picture>
-
-            <div class="hero-content">
-                <p class="eyebrow eyebrow--light" data-en="Ghana roots in Hungary" data-hu="Ghánai gyökerek Magyarországon">Ghana roots in Hungary</p>
+            <div class="hero-copy">
                 <h1 class="hero-title">Akwaaba</h1>
-                <p class="hero-lead" data-en="Celebrating Ghanaian Culture &amp; Community in Hungary" data-hu="Ghánai kultúra és közösség ünneplése Magyarországon">Celebrating Ghanaian Culture &amp; Community in Hungary</p>
-
-                <ul class="hero-facts">
-                    <li><i class="fa-regular fa-calendar" aria-hidden="true"></i><span data-en="Get Together · August 8–9, 2026" data-hu="Ghánai találkozó · 2026. augusztus 8–9.">Get Together · August 8–9, 2026</span></li>
-                    <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>Inárcs, KEMP</span></li>
-                </ul>
-
-                <!-- Event times are in Budapest time. The backend (if running) can override them via /api/event. -->
-                <div class="countdown" id="countdown"
-                     data-start="2026-08-08T00:00:00+02:00"
-                     data-end="2026-08-10T00:00:00+02:00">
-                    <div class="countdown-clock" role="timer" aria-label="Time until the event">
-                        <div class="countdown-item">
-                            <span class="countdown-number" data-unit="days">0</span>
-                            <span class="countdown-label" data-en="Days" data-hu="Nap">Days</span>
-                        </div>
-                        <div class="countdown-item">
-                            <span class="countdown-number" data-unit="hours">00</span>
-                            <span class="countdown-label" data-en="Hours" data-hu="Óra">Hours</span>
-                        </div>
-                        <div class="countdown-item">
-                            <span class="countdown-number" data-unit="minutes">00</span>
-                            <span class="countdown-label" data-en="Min" data-hu="Perc">Min</span>
-                        </div>
-                        <div class="countdown-item">
-                            <span class="countdown-number" data-unit="seconds">00</span>
-                            <span class="countdown-label" data-en="Sec" data-hu="Mp">Sec</span>
-                        </div>
-                    </div>
-                    <p class="countdown-status" hidden></p>
-                </div>
-
+                <p class="hero-lead" data-when="upcoming live" data-en="Food, music and people from home. Come to the Get Together." data-hu="Ételek, zene és otthoni arcok. Gyere el a ghánai találkozóra.">Food, music and people from home. Come to the Get Together.</p>
+                <p class="hero-lead" data-when="past" data-en="Welcome. We are Ghanaians in Hungary. This August we spent a weekend together, and the photos are up." data-hu="Isten hozott! Magyarországon élő ghánaiak vagyunk. Idén augusztusban együtt töltöttünk egy hétvégét, a fotók már fent vannak.">Welcome. We are Ghanaians in Hungary. This August we spent a weekend together, and the photos are up.</p>
                 <div class="hero-actions">
-                    <a href="https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview" target="_blank" rel="noopener noreferrer" class="btn btn--primary js-register">
-                        <i class="fa-solid fa-user-plus" aria-hidden="true"></i><span data-en="Register" data-hu="Regisztráció">Register</span>
-                    </a>
-                    <a href="#event" class="btn btn--ghost-light">
-                        <span data-en="Learn more" data-hu="Részletek">Learn more</span><i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
-                    </a>
+                    <a href="https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview" target="_blank" rel="noopener noreferrer" class="btn btn--primary js-register" data-when="upcoming live" data-en="Register" data-hu="Regisztráció">Register</a>
+                    <a href="#event" class="btn btn--on-green" data-when="upcoming live" data-en="When and where" data-hu="Mikor és hol">When and where</a>
+                    <a href="gallery.html" class="btn btn--primary" data-when="past" data-en="See the photos" data-hu="Fotók megnézése">See the photos</a>
+                    <a href="#contact" class="btn btn--on-green" data-when="past" data-en="Tell us you want to come next time" data-hu="Jelezd, ha jönnél legközelebb">Tell us you want to come next time</a>
                 </div>
             </div>
-
-            <a href="#event" class="scroll-cue" aria-label="Scroll to the event details"><span></span></a>
+            <picture class="hero-photo">
+                <source media="(max-width: 860px)" srcset="assets/images/hero/hero-mobile.jpg">
+                <img src="assets/images/hero/hero-1680.jpg"
+                     srcset="assets/images/hero/hero-1200.jpg 1200w, assets/images/hero/hero-1680.jpg 1680w"
+                     sizes="(max-width: 860px) 100vw, 55vw" alt="" fetchpriority="high" decoding="async">
+            </picture>
         </section>
 
-        <div class="kente" aria-hidden="true"></div>
-
         <!-- ============================== EVENT ============================== -->
-        <section class="section section--light" id="event">
-            <div class="container">
-                <header class="section-header section-header--left reveal">
-                    <p class="eyebrow" data-en="Upcoming event" data-hu="Közelgő esemény">Upcoming event</p>
-                    <h2 class="section-title" data-en="Get Together 2026" data-hu="Ghánai találkozó 2026">Get Together 2026</h2>
-                </header>
-
-                <div class="event-layout">
-                    <div class="event-main">
-                        <p class="event-intro reveal" data-en="Hello dear friend! If you'd like to take part in the Ghanaian Get Together Party, please fill out this 3-minute registration form. It's important to complete it, as this information helps us plan food and drinks for the event." data-hu="Kedves érdeklődő! Ha szeretnél részt venni a ghánai összejövetelen, kérlek, töltsd ki ezt a 3 perces regisztrációs űrlapot. Fontos, hogy kitöltsd, mert ezek az információk segítenek nekünk az eseményre szükséges ételek és italok megtervezésében.">Hello dear friend! If you'd like to take part in the Ghanaian Get Together Party, please fill out this 3-minute registration form. It's important to complete it, as this information helps us plan food and drinks for the event.</p>
-
-                        <ul class="fact-grid">
-                            <li class="fact reveal">
-                                <span class="fact-icon fact-icon--red"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
-                                <span class="fact-label" data-en="When" data-hu="Mikor">When</span>
-                                <span class="fact-value" data-en="August 8–9, 2026" data-hu="2026. augusztus 8–9.">August 8–9, 2026</span>
-                            </li>
-                            <li class="fact reveal">
-                                <span class="fact-icon fact-icon--green"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
-                                <span class="fact-label" data-en="Where" data-hu="Hol">Where</span>
-                                <span class="fact-value">Inárcs, Szőlőhegy, 2365 (KEMP)</span>
-                            </li>
-                            <li class="fact reveal">
-                                <span class="fact-icon fact-icon--yellow"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span>
-                                <span class="fact-label" data-en="Who" data-hu="Kinek">Who</span>
-                                <span class="fact-value" data-en="Families, friends &amp; everyone curious" data-hu="Családok, barátok és minden érdeklődő">Families, friends &amp; everyone curious</span>
-                            </li>
-                        </ul>
-
-                        <div class="location reveal">
-                            <div class="location-text">
-                                <h3 class="location-title" data-en="Getting there" data-hu="Megközelítés">Getting there</h3>
-                                <p>Inárcs, Szőlőhegy, 2365 (KEMP)</p>
-                                <div class="location-actions">
-                                    <a class="btn btn--small btn--outline" href="https://www.google.com/maps/search/?api=1&amp;query=Kelet-Eur%C3%B3pa%20Misszi%C3%B3%20In%C3%A1rcs" target="_blank" rel="noopener noreferrer">
-                                        <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i><span data-en="Open in Google Maps" data-hu="Megnyitás a Google Térképen">Open in Google Maps</span>
-                                    </a>
-                                    <button type="button" class="btn btn--small btn--text" id="showMap" aria-controls="mapWrapper" aria-expanded="false">
-                                        <i class="fa-regular fa-map" aria-hidden="true"></i><span data-en="Show map here" data-hu="Térkép mutatása">Show map here</span>
-                                    </button>
-                                </div>
-                            </div>
-                            <!-- The map only loads on request: faster page, and no Google request until the visitor asks for it. -->
-                            <div class="map-wrapper" id="mapWrapper" hidden
-                                 data-src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d10828.633112898493!2d19.3070943!3d47.2721604!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x474193b4de4be4ed%3A0x156524f9b53e990b!2sKelet-Eur%C3%B3pa%20Misszi%C3%B3!5e0!3m2!1sen!2shu!4v1761596276211!5m2!1sen!2shu"></div>
-                        </div>
+        <section class="section" id="event">
+            <div class="container event-grid">
+                <!-- Event times are in Budapest time. The backend (if running) can override them via /api/event. -->
+                <div class="when" id="countdown" data-start="2026-08-08T00:00:00+02:00" data-end="2026-08-10T00:00:00+02:00">
+                    <h2 class="when-title" data-en="Get Together 2026" data-hu="Ghánai találkozó 2026">Get Together 2026</h2>
+                    <p class="when-date">
+                        <span class="when-day">8&ndash;9</span>
+                        <span class="when-month" data-en="August 2026" data-hu="2026. augusztus">August 2026</span>
+                    </p>
+                    <p class="when-place">Inárcs, Szőlőhegy, 2365 (KEMP)</p>
+                    <p class="when-status" id="whenStatus" role="timer" aria-live="off"></p>
+                    <div class="when-actions">
+                        <a class="btn btn--small btn--outline" href="https://www.google.com/maps/search/?api=1&amp;query=Kelet-Eur%C3%B3pa%20Misszi%C3%B3%20In%C3%A1rcs" target="_blank" rel="noopener noreferrer" data-en="Open in Google Maps" data-hu="Megnyitás a Google Térképen">Open in Google Maps</a>
+                        <button type="button" class="btn btn--small btn--text" id="showMap" aria-controls="mapWrapper" aria-expanded="false" data-en="Show map here" data-hu="Térkép mutatása">Show map here</button>
                     </div>
+                    <!-- The map only loads on request: faster page, and no Google request until the visitor asks for it. -->
+                    <div class="map-wrapper" id="mapWrapper" hidden
+                         data-src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d10828.633112898493!2d19.3070943!3d47.2721604!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x474193b4de4be4ed%3A0x156524f9b53e990b!2sKelet-Eur%C3%B3pa%20Misszi%C3%B3!5e0!3m2!1sen!2shu!4v1761596276211!5m2!1sen!2shu"></div>
+                </div>
 
-                    <aside class="price-card reveal" id="priceCard" data-earlybird-until="2026-03-31T23:59:59+02:00" aria-labelledby="priceTitle">
-                        <div class="price-card-header">
-                            <h3 id="priceTitle" data-en="Participation fee" data-hu="Részvételi díj">Participation fee</h3>
-                            <span class="badge" id="earlybirdBadge" data-en="Earlybird until March 31" data-hu="Earlybird március 31-ig">Earlybird until March 31</span>
-                        </div>
-                        <table class="price-table">
+                <div class="event-detail">
+                    <div data-when="upcoming live">
+                        <h3 data-en="How to join" data-hu="Hogyan csatlakozz">How to join</h3>
+                        <ol class="steps">
+                            <li data-en="Fill in the registration form. It takes 3 minutes, and it tells us how much food and drink to plan." data-hu="Töltsd ki a regisztrációs űrlapot. 3 percet vesz igénybe, és ebből tudjuk, mennyi ételt és italt tervezzünk.">Fill in the registration form. It takes 3 minutes, and it tells us how much food and drink to plan.</li>
+                            <li data-en="Pay by bank transfer within 5 days. Without payment we can't confirm your spot." data-hu="Utald át a díjat banki átutalással 5 napon belül. Fizetés nélkül nem tudjuk megerősíteni a helyedet.">Pay by bank transfer within 5 days. Without payment we can't confirm your spot.</li>
+                            <li data-en="We confirm your spot by email." data-hu="E-mailben megerősítjük a helyedet.">We confirm your spot by email.</li>
+                        </ol>
+                        <table class="price-table" id="priceCard" data-earlybird-until="2026-03-31T23:59:59+02:00" aria-label="Participation fee">
                             <tbody>
                                 <tr>
                                     <th scope="row" data-en="Adults" data-hu="Felnőttek">Adults</th>
@@ -180,140 +119,114 @@
                                 </tr>
                             </tbody>
                         </table>
-                        <p class="price-note">
-                            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                            <span data-en="Pay by bank transfer within 5 days of registering — without payment we can't confirm your spot." data-hu="A díjat a regisztrációt követő 5 napon belül, banki átutalással kell befizetni — fizetés nélkül nem tudjuk megerősíteni a részvételedet.">Pay by bank transfer within 5 days of registering — without payment we can't confirm your spot.</span>
-                        </p>
-                        <div class="price-actions">
+                        <p><span class="badge" id="earlybirdBadge" data-en="Earlybird until March 31" data-hu="Earlybird március 31-ig">Earlybird until March 31</span></p>
+                        <div class="event-actions">
                             <!-- Opens the built-in registration form when the backend is running; otherwise falls back to Google Forms. -->
-                            <a href="https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--block js-register">
-                                <i class="fa-solid fa-user-plus" aria-hidden="true"></i><span data-en="Register now" data-hu="Regisztrálok">Register now</span>
-                            </a>
-                            <a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--block">
-                                <i class="fab fa-facebook-f" aria-hidden="true"></i><span data-en="Facebook event" data-hu="Facebook esemény">Facebook event</span>
-                            </a>
+                            <a href="https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview" target="_blank" rel="noopener noreferrer" class="btn btn--primary js-register" data-en="Register now" data-hu="Regisztrálok">Register now</a>
+                            <a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" class="btn btn--outline" data-en="Facebook event" data-hu="Facebook esemény">Facebook event</a>
                         </div>
-                    </aside>
+                    </div>
+
+                    <div data-when="past">
+                        <h3 data-en="Thank you for coming" data-hu="Köszönjük, hogy eljöttél">Thank you for coming</h3>
+                        <p data-en="It was a good weekend. The photos are in the gallery. We don't have dates for the next Get Together yet. Leave us a message and we will tell you first." data-hu="Remek hétvége volt. A fotók a galériában vannak. A következő találkozó időpontja még nincs meg. Írj nekünk, és elsőként szólunk.">It was a good weekend. The photos are in the gallery. We don't have dates for the next Get Together yet. Leave us a message and we will tell you first.</p>
+                        <div class="event-actions">
+                            <a href="gallery.html" class="btn btn--primary" data-en="See the photos" data-hu="Fotók megnézése">See the photos</a>
+                            <a href="#contact" class="btn btn--outline" data-en="Tell us you're interested" data-hu="Jelezd az érdeklődésed">Tell us you're interested</a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
 
         <!-- ============================== GALLERY ============================== -->
-        <section class="section section--dark" id="gallery">
+        <section class="section" id="gallery">
             <div class="container">
-                <header class="section-header reveal">
-                    <p class="eyebrow eyebrow--light" data-en="Gallery" data-hu="Galéria">Gallery</p>
-                    <h2 class="section-title" data-en="Memories from previous Get Togethers" data-hu="Emlékek a korábbi találkozókról">Memories from previous Get Togethers</h2>
-                </header>
-
+                <div class="gallery-head">
+                    <h2 class="section-title" data-en="From our Get Togethers" data-hu="A találkozóinkról">From our Get Togethers</h2>
+                    <a class="btn btn--outline" href="gallery.html" id="galleryViewAll" hidden data-en="View all photos" data-hu="Összes fotó">View all photos</a>
+                </div>
                 <!-- Filled from assets/data/gallery.json (see README: "Adding photos"). -->
                 <div class="gallery-grid" id="galleryGrid" aria-live="polite"></div>
-                <div class="gallery-more">
-                    <a class="btn btn--ghost-light" href="gallery.html" id="galleryViewAll" hidden>
-                        <span data-en="View all photos" data-hu="Összes fotó">View all photos</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </a>
-                </div>
             </div>
         </section>
 
-        <!-- ============================== FAQ ============================== -->
-        <!-- Remove `hidden` here and on the nav link once there are real questions. -->
-        <section class="section section--light" id="faq" hidden>
-            <div class="container container--narrow">
-                <header class="section-header">
-                    <h2 class="section-title" data-en="Frequently Asked Questions" data-hu="Gyakran Ismételt Kérdések">Frequently Asked Questions</h2>
-                </header>
-                <div class="faq-item">
-                    <button type="button" class="faq-question" aria-expanded="false">
-                        <span data-en="TBA" data-hu="TBA">TBA</span>
-                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                    </button>
-                    <div class="faq-answer">
-                        <div class="faq-answer-content" data-en="TBA" data-hu="TBA">TBA</div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ============================== MISSION ============================== -->
-        <section class="section section--cream" id="community">
+        <!-- ============================== WHAT WE DO ============================== -->
+        <section class="section section--green" id="community">
             <div class="container">
-                <header class="section-header reveal">
-                    <p class="eyebrow" data-en="Who we are" data-hu="Kik vagyunk">Who we are</p>
-                    <h2 class="section-title" data-en="Our Mission &amp; Objectives" data-hu="Küldetésünk és céljaink">Our Mission &amp; Objectives</h2>
-                </header>
+                <h2 class="section-title" data-en="What we do" data-hu="Mit csinálunk">What we do</h2>
+                <p class="mission-intro" data-en="We are Ghanaians living in Hungary. This is what we do together." data-hu="Magyarországon élő ghánaiak vagyunk. Ezt csináljuk együtt.">We are Ghanaians living in Hungary. This is what we do together.</p>
+                <!-- Hungarian text below is a first draft: please have a native speaker read it. -->
+                <ol class="mission-list">
+                    <li>
+                        <div>
+                            <h3 data-en="The Get Together" data-hu="A találkozó">The Get Together</h3>
+                            <p data-en="Every August we spend a weekend together: food, music, families and friends." data-hu="Minden augusztusban együtt töltünk egy hétvégét: étel, zene, családok és barátok.">Every August we spend a weekend together: food, music, families and friends.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div>
+                            <h3 data-en="Finding your feet" data-hu="Az első lépések">Finding your feet</h3>
+                            <p data-en="We help students and newcomers with the language, the local rules and everyday life in Hungary." data-hu="Segítünk a diákoknak és az újonnan érkezetteknek a nyelvben, a helyi szabályokban és a mindennapokban.">We help students and newcomers with the language, the local rules and everyday life in Hungary.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div>
+                            <h3 data-en="Standing by each other" data-hu="Egymás mellett">Standing by each other</h3>
+                            <p data-en="Weddings, funerals, hard times. We support each other through the big moments in life." data-hu="Esküvők, temetések, nehéz időszakok. Az élet nagy pillanataiban támogatjuk egymást.">Weddings, funerals, hard times. We support each other through the big moments in life.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div>
+                            <h3 data-en="Speaking for the community" data-hu="A közösség hangja">Speaking for the community</h3>
+                            <p data-en="When the association needs something from local authorities or institutions, we go and ask directly." data-hu="Ha az egyesületnek szüksége van valamire a helyi hatóságoktól vagy intézményektől, közvetlenül megkeressük őket.">When the association needs something from local authorities or institutions, we go and ask directly.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div>
+                            <h3 data-en="Ghana and Hungary, side by side" data-hu="Ghána és Magyarország">Ghana and Hungary, side by side</h3>
+                            <p data-en="We build links between the two countries in education and business, and keep the friendship warm." data-hu="Kapcsolatokat építünk a két ország között az oktatásban és az üzleti életben, és ápoljuk a barátságot.">We build links between the two countries in education and business, and keep the friendship warm.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div>
+                            <h3 data-en="Ghana in the details" data-hu="Ghána a részletekben">Ghana in the details</h3>
+                            <p data-en="Music, drumming, dance, fashion and the food of home. We keep it alive and share it." data-hu="Zene, dobolás, tánc, divat és az otthoni ételek. Életben tartjuk és megosztjuk.">Music, drumming, dance, fashion and the food of home. We keep it alive and share it.</p>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+        </section>
 
-                <article class="mission-feature reveal">
-                    <span class="mission-icon mission-icon--large"><i class="fa-solid fa-champagne-glasses" aria-hidden="true"></i></span>
-                    <div>
-                        <h3 data-en="Annual Get Together" data-hu="Éves találkozó">Annual Get Together</h3>
-                        <p data-en="A signature three-day summit every August to unite members from across the globe in a celebration of heritage and friendship."
-                           data-hu="Egy jellegzetes háromnapos csúcstalálkozó minden augusztusban, amely a világ minden tájáról egyesíti a tagokat az örökség és a barátság jegyében.">A signature three-day summit every August to unite members from across the globe in a celebration of heritage and friendship.</p>
-                    </div>
-                </article>
-
-                <div class="mission-grid">
-                    <article class="mission-card reveal">
-                        <span class="mission-icon"><i class="fa-solid fa-handshake" aria-hidden="true"></i></span>
-                        <h3 data-en="Bilateral Cooperation" data-hu="Kétoldalú együttműködés">Bilateral Cooperation</h3>
-                        <p data-en="Fostering mutual understanding in business and education while ensuring the diaspora integrates successfully within Hungarian society."
-                           data-hu="Az üzleti és oktatási kölcsönös megértés előmozdítása, biztosítva a diaszpóra sikeres integrációját a magyar társadalomba.">Fostering mutual understanding in business and education while ensuring the diaspora integrates successfully within Hungarian society.</p>
-                    </article>
-                    <article class="mission-card reveal">
-                        <span class="mission-icon"><i class="fa-solid fa-building-columns" aria-hidden="true"></i></span>
-                        <h3 data-en="Institutional Liaison" data-hu="Intézményi kapcsolattartás">Institutional Liaison</h3>
-                        <p data-en="Addressing association needs by engaging directly with local authorities and institutions."
-                           data-hu="Az egyesületi igények kezelése a helyi hatóságokkal és intézményekkel való közvetlen kapcsolattartás révén.">Addressing association needs by engaging directly with local authorities and institutions.</p>
-                    </article>
-                    <article class="mission-card reveal">
-                        <span class="mission-icon"><i class="fa-solid fa-earth-africa" aria-hidden="true"></i></span>
-                        <h3 data-en="Diplomatic Harmony" data-hu="Diplomáciai összhang">Diplomatic Harmony</h3>
-                        <p data-en="Maintaining and deepening the cordial relationship between Ghana and Hungary, similar to official government cooperation."
-                           data-hu="Ghána és Magyarország közötti szívélyes kapcsolat fenntartása és elmélyítése, a hivatalos kormányzati együttműködéshez hasonlóan.">Maintaining and deepening the cordial relationship between Ghana and Hungary, similar to official government cooperation.</p>
-                    </article>
-                    <article class="mission-card reveal">
-                        <span class="mission-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
-                        <h3 data-en="Educational Support" data-hu="Oktatási támogatás">Educational Support</h3>
-                        <p data-en="Assisting students with cultural adaptation, language barriers, and adherence to host country regulations."
-                           data-hu="A hallgatók segítése a kulturális alkalmazkodásban, a nyelvi akadályok leküzdésében és a befogadó ország szabályainak betartásában.">Assisting students with cultural adaptation, language barriers, and adherence to host country regulations.</p>
-                    </article>
-                    <article class="mission-card reveal">
-                        <span class="mission-icon"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i></span>
-                        <h3 data-en="Welfare &amp; Solidarity" data-hu="Jólét és szolidaritás">Welfare &amp; Solidarity</h3>
-                        <p data-en="Supporting members through life’s major milestones, including weddings, funerals, and times of hardship."
-                           data-hu="A tagok támogatása az élet jelentős mérföldkövei során, beleértve az esküvőket, temetéseket és nehéz időszakokat.">Supporting members through life’s major milestones, including weddings, funerals, and times of hardship.</p>
-                    </article>
-                    <article class="mission-card reveal">
-                        <span class="mission-icon"><i class="fa-solid fa-drum" aria-hidden="true"></i></span>
-                        <h3 data-en="Cultural Promotion" data-hu="Kulturális események">Cultural Promotion</h3>
-                        <p data-en="Celebrating Ghanaian identity through music, drumming, dance, fashion, and gourmet traditional dishes."
-                           data-hu="A ghánai identitás ünneplése zenén, doboláson, táncon, divaton és ínycsiklandó hagyományos ételeken keresztül.">Celebrating Ghanaian identity through music, drumming, dance, fashion, and gourmet traditional dishes.</p>
-                    </article>
-                </div>
+        <!-- ============================== VOICES ============================== -->
+        <!-- Remove `hidden` once there are real quotes from members. Use each person's own words, with their name and how long they have lived in Hungary. -->
+        <section class="section" id="voices" hidden>
+            <div class="container">
+                <h2 class="section-title" data-en="In our own words" data-hu="Saját szavainkkal">In our own words</h2>
+                <!-- <blockquote><p>Quote here.</p><footer>Name, in Hungary since 20XX</footer></blockquote> -->
             </div>
         </section>
 
         <!-- ============================== CONTACT ============================== -->
-        <section class="section contact-section" id="contact">
+        <section class="section" id="contact">
             <div class="container contact-layout">
-                <div class="contact-info reveal">
-                    <p class="eyebrow eyebrow--light" data-en="Contact" data-hu="Kapcsolat">Contact</p>
-                    <h2 class="section-title" data-en="Stay Connected" data-hu="Maradjunk kapcsolatban">Stay Connected</h2>
-                    <p class="contact-lead" data-en="Join us and never miss an update on our event!" data-hu="Csatlakozz hozzánk, és ne maradj le egyetlen értesítésről sem!">Join us and never miss an update on our event!</p>
+                <div class="contact-info">
+                    <h2 class="section-title" data-en="Write to us" data-hu="Írj nekünk">Write to us</h2>
+                    <p class="contact-lead" data-en="A question, an idea, or you want to help organise the next one? We read everything." data-hu="Kérdésed van, ötleted, vagy segítenél a következő szervezésében? Mindent elolvasunk.">A question, an idea, or you want to help organise the next one? We read everything.</p>
                     <ul class="contact-links">
-                        <li>
-                            <a href="mailto:hunghanians@gmail.com"><span class="contact-link-icon"><i class="fa-regular fa-envelope" aria-hidden="true"></i></span>hunghanians@gmail.com</a>
-                        </li>
-                        <li>
-                            <a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer"><span class="contact-link-icon"><i class="fab fa-facebook-f" aria-hidden="true"></i></span><span data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</span></a>
-                        </li>
+                        <li><a href="mailto:hunghanians@gmail.com">hunghanians@gmail.com</a></li>
+                        <li><a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
                     </ul>
+                    <!-- Remove `hidden` and fill in a real name and WhatsApp number: people answer a person faster than a form. -->
+                    <div class="contact-person" hidden>
+                        <p><strong>Name</strong> &middot; <a href="https://wa.me/36000000000">WhatsApp +36 00 000 0000</a></p>
+                    </div>
                 </div>
 
                 <!-- Sends to the backend (/api/contact) and falls back to Formspree on static hosting. -->
-                <div class="contact-card reveal">
+                <div class="contact-card">
                     <form id="contactForm" action="https://formspree.io/f/mnnopzyq" method="POST" data-api="/api/contact" novalidate>
-                        <h3 class="contact-card-title" data-en="Send us a message" data-hu="Írj nekünk">Send us a message</h3>
+                        <h3 class="contact-card-title" data-en="Send us a message" data-hu="Küldj üzenetet">Send us a message</h3>
                         <p class="form-error" role="alert"></p>
                         <div class="form-row form-row--2">
                             <div class="form-group">
@@ -337,12 +250,11 @@
                             <label for="contactWebsite">Website</label>
                             <input type="text" id="contactWebsite" name="website" tabindex="-1" autocomplete="off">
                         </div>
-                        <button type="submit" class="btn btn--primary btn--block" data-en="Send Message" data-hu="Üzenet küldése">Send Message</button>
+                        <button type="submit" class="btn btn--primary btn--block" data-en="Send message" data-hu="Üzenet küldése">Send message</button>
                     </form>
                     <div class="success-message" hidden>
-                        <i class="fas fa-check-circle" aria-hidden="true"></i>
-                        <h3 data-en="Message Sent!" data-hu="Üzenet elküldve!">Message Sent!</h3>
-                        <p data-en="Thank you for contacting us. We'll get back to you soon!" data-hu="Köszönjük, hogy írtál nekünk. Hamarosan felvesszük veled a kapcsolatot!">Thank you for contacting us. We'll get back to you soon!</p>
+                        <h3 data-en="Message sent" data-hu="Üzenet elküldve">Message sent</h3>
+                        <p data-en="Thank you for writing to us. We'll get back to you soon." data-hu="Köszönjük, hogy írtál nekünk. Hamarosan válaszolunk.">Thank you for writing to us. We'll get back to you soon.</p>
                         <button type="button" class="btn btn--small btn--outline" data-reset data-en="Send another message" data-hu="Új üzenet">Send another message</button>
                     </div>
                 </div>
@@ -350,36 +262,16 @@
         </section>
     </main>
 
-    <div class="kente" aria-hidden="true"></div>
-
     <footer class="footer">
-        <div class="container footer-grid">
-            <div class="footer-brand">
-                <img src="assets/images/logo-light.png" alt="Hunghanians" width="576" height="130" loading="lazy">
-                <p data-en="Celebrating Ghanaian Culture &amp; Community in Hungary" data-hu="Ghánai kultúra és közösség ünneplése Magyarországon">Celebrating Ghanaian Culture &amp; Community in Hungary</p>
-            </div>
-            <nav class="footer-nav" aria-label="Footer">
-                <h2 class="footer-heading" data-en="Explore" data-hu="Felfedezés">Explore</h2>
-                <ul>
-                    <li><a href="#event" data-en="Event" data-hu="Esemény">Event</a></li>
-                    <li><a href="#gallery" data-en="Gallery" data-hu="Galéria">Gallery</a></li>
-                    <li><a href="#community" data-en="Mission" data-hu="Küldetés">Mission</a></li>
-                    <li><a href="#contact" data-en="Contact" data-hu="Kapcsolat">Contact</a></li>
-                </ul>
-            </nav>
-            <div class="footer-contact">
-                <h2 class="footer-heading" data-en="Get in touch" data-hu="Elérhetőség">Get in touch</h2>
-                <a href="mailto:hunghanians@gmail.com">hunghanians@gmail.com</a>
+        <div class="kente" aria-hidden="true"></div>
+        <div class="container footer-inner">
+            <a class="footer-brand" href="#home"><img src="assets/images/logo-light.png" alt="Hunghanians" width="576" height="130" loading="lazy"></a>
+            <ul class="footer-links">
+                <li><a href="mailto:hunghanians@gmail.com">hunghanians@gmail.com</a></li>
                 <!-- Add the Facebook page / Instagram profile links here when available. -->
-                <div class="social-links">
-                    <a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><i class="fab fa-facebook-f" aria-hidden="true"></i></a>
-                    <a href="mailto:hunghanians@gmail.com" aria-label="Email"><i class="fa-regular fa-envelope" aria-hidden="true"></i></a>
-                </div>
-            </div>
-        </div>
-        <div class="container footer-bottom">
-            <p>&copy; <span id="year">2026</span> Hunghanians - Roots. Connect.</p>
-            <a href="#home" class="back-to-top"><span data-en="Back to top" data-hu="Vissza az elejére">Back to top</span><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></a>
+                <li><a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
+            </ul>
+            <p class="footer-note">&copy; <span id="year">2026</span> Hunghanians &middot; <span data-en="Ghanaians in Hungary" data-hu="Ghánaiak Magyarországon">Ghanaians in Hungary</span></p>
         </div>
     </footer>
 
@@ -437,7 +329,6 @@
                 <button type="submit" class="btn btn--primary btn--block" data-en="Register" data-hu="Regisztrálok">Register</button>
             </form>
             <div class="success-message" hidden>
-                <i class="fas fa-check-circle" aria-hidden="true"></i>
                 <h3 data-en="You're registered!" data-hu="Sikeres regisztráció!">You're registered!</h3>
                 <p data-en="Thank you! Please pay the participation fee by bank transfer within 5 days. We'll email you the payment details." data-hu="Köszönjük! Kérjük, a részvételi díjat 5 napon belül utald át. A fizetési adatokat e-mailben küldjük.">Thank you! Please pay the participation fee by bank transfer within 5 days. We'll email you the payment details.</p>
                 <p class="registration-total"></p>
@@ -454,9 +345,9 @@
                 <span class="lightbox-counter" id="lightboxCounter"></span>
             </figcaption>
         </figure>
-        <button type="button" class="lightbox-btn lightbox-btn--prev" data-step="-1" aria-label="Previous photo"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-        <button type="button" class="lightbox-btn lightbox-btn--next" data-step="1" aria-label="Next photo"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-        <button type="button" class="lightbox-btn lightbox-btn--close" data-close aria-label="Close" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <button type="button" class="lightbox-btn lightbox-btn--prev" data-step="-1" aria-label="Previous photo"><span aria-hidden="true">&larr;</span></button>
+        <button type="button" class="lightbox-btn lightbox-btn--next" data-step="1" aria-label="Next photo"><span aria-hidden="true">&rarr;</span></button>
+        <button type="button" class="lightbox-btn lightbox-btn--close" data-close aria-label="Close" autofocus><span aria-hidden="true">&times;</span></button>
     </dialog>
 </body>
 </html>

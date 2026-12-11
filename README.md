@@ -77,7 +77,7 @@ This way the large originals never enter the repository.
 **Editing `assets/data/gallery.json`** (directly on GitHub with the pencil icon):
 
 * `caption`: `{ "en": "…", "hu": "…" }`, shown on the photo and in the viewer. Empty is fine.
-* `featured`: a number from 1 to 6 places the photo on the homepage at that position (1 is the large tile);
+* `featured`: a number from 1 to 5 places the photo on the homepage at that position (1 is the large tile);
   `false` leaves it to the gallery page. Free homepage spots are filled with the newest photos.
 * `album` and the `albums` list: rename an album by changing its `title` (both languages).
 * To remove a photo, delete its entry and its three files in `assets/images/gallery/` (they start with its `id`).
