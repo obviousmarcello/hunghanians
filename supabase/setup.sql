@@ -44,17 +44,27 @@ CREATE TABLE IF NOT EXISTS public.schema_migrations (
 ALTER TABLE public.schema_migrations ENABLE ROW LEVEL SECURITY;
 INSERT INTO public.schema_migrations (version, applied_at) VALUES (1, now()) ON CONFLICT DO NOTHING;
 
+CREATE TABLE IF NOT EXISTS public.events (
+    id          VARCHAR(100)  PRIMARY KEY,
+    data        TEXT          NOT NULL,
+    is_current  SMALLINT      NOT NULL DEFAULT 0,
+    updated_at  TIMESTAMPTZ   NOT NULL
+);
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.schema_migrations (version, applied_at) VALUES (2, now()) ON CONFLICT DO NOTHING;
+
 -- Supabase's public API keys (anon, authenticated) must never see this data.
-REVOKE ALL ON public.messages, public.registrations, public.schema_migrations FROM anon, authenticated;
+REVOKE ALL ON public.messages, public.registrations, public.events, public.schema_migrations FROM anon, authenticated;
 REVOKE ALL ON SEQUENCE public.messages_id_seq, public.registrations_id_seq FROM anon, authenticated;
 
 -- The website connects as this role only (least privilege).
 CREATE ROLE hh_app LOGIN PASSWORD 'CHANGE-ME';
 GRANT USAGE ON SCHEMA public TO hh_app;
-GRANT SELECT, INSERT, UPDATE ON public.messages, public.registrations TO hh_app;
+GRANT SELECT, INSERT, UPDATE ON public.messages, public.registrations, public.events TO hh_app;
 GRANT SELECT ON public.schema_migrations TO hh_app;
 GRANT USAGE, SELECT ON SEQUENCE public.messages_id_seq, public.registrations_id_seq TO hh_app;
 
 CREATE POLICY hh_app_all ON public.messages FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_all ON public.registrations FOR ALL TO hh_app USING (true) WITH CHECK (true);
+CREATE POLICY hh_app_all ON public.events FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_read ON public.schema_migrations FOR SELECT TO hh_app USING (true);

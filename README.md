@@ -37,6 +37,8 @@ test/                      Backend tests (node:test)
 
 ### Editing content
 
+Event details are edited on the admin page (see *Managing events* below), not in the HTML.
+
 * **Text** is in `index.html`. Each translated element carries both languages in
   `data-en="…"` / `data-hu="…"`. Update both attributes and the text between the tags.
   Only put these attributes on elements that contain plain text. If an element also has an icon,
@@ -48,6 +50,26 @@ test/                      Backend tests (node:test)
 * **Event dates and prices**: update `server/event.json`, and in `index.html` the `data-start` / `data-end`
   attributes on `#countdown`, `data-earlybird-until` on `#priceCard` and the amounts in the price table. The
   static site uses these, while the backend overrides them from `event.json`.
+
+## Managing events (admin page)
+
+Event details (name, dates, place, prices, registration) are edited on the admin page, so no code change is
+needed. It needs the backend and the `ADMIN_TOKEN` setting (16 or more characters).
+
+1. Open `https://hunghanians.hu/admin.html` and enter the admin token (it is only kept in that browser tab).
+2. **Change an event:** pick it in the list, edit the fields and press **Save**. Dates are in Budapest time.
+   For a weekend on 8-9 August, start on 8 August 00:00 and end on 10 August 00:00.
+3. **Set up a new event:** press **New event**. It starts as a copy of the current one (names, place, prices),
+   so only the dates and the address name (for example `get-together-2027`) need filling in. Saving it does
+   not change the website yet.
+4. **Switch the website to it:** tick "Show this event on the website" when saving, or press **Show on the
+   website** later. The page then shows the new dates, place, prices and registration, and registrations go to
+   the new event. Old registrations stay with the old event and can still be downloaded as CSV.
+5. **Prices:** each row is a price that applies until its "until" date; the last row is the regular price.
+   **Registration** can be closed with the checkbox, by a closing date, or with a maximum number of people.
+
+Until an event has been saved here, the site uses the built-in one from `server/event.json`. The page picks
+up the event by itself: before it, during it and after it, it shows the matching text.
 
 ## Adding photos
 

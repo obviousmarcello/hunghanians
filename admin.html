@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Admin - Hunghanians</title>
+    <meta name="theme-color" content="#0a5c36">
+    <link rel="icon" href="assets/images/logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;700;800&display=swap">
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <script src="assets/js/admin.js" defer></script>
+</head>
+<body class="admin">
+    <header class="nav">
+        <div class="nav-content">
+            <a href="index.html" class="nav-logo" aria-label="Hunghanians - website">
+                <img src="assets/images/logo-dark.png" alt="" width="576" height="130">
+            </a>
+            <div class="admin-bar">
+                <span class="admin-title">Admin</span>
+                <button type="button" class="btn btn--small btn--outline" id="signOut" hidden>Sign out</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container admin-main">
+        <!-- ------------------------------ sign in ------------------------------ -->
+        <section id="loginPanel" class="admin-card admin-login">
+            <h1>Sign in</h1>
+            <p>Enter the admin token. It is the <code>ADMIN_TOKEN</code> setting of the website, and it is only kept in this browser tab.</p>
+            <form id="loginForm" novalidate>
+                <div class="form-group">
+                    <label for="token">Admin token</label>
+                    <input type="password" id="token" autocomplete="current-password" required>
+                </div>
+                <p class="form-error" id="loginError" role="alert"></p>
+                <button type="submit" class="btn btn--primary">Sign in</button>
+            </form>
+        </section>
+
+        <!-- ------------------------------ events ------------------------------- -->
+        <div id="eventsPanel" hidden>
+            <h1 class="admin-heading">Events</h1>
+            <p class="admin-intro">The event marked <strong>On the website</strong> is the one visitors see: its dates, place, prices and registration. When you add a new event, nothing changes on the website until you make it the current one.</p>
+
+            <div class="admin-layout">
+                <aside class="admin-list" aria-label="Events">
+                    <ul id="eventList"></ul>
+                    <button type="button" class="btn btn--outline btn--block" id="newEvent">New event</button>
+                </aside>
+
+                <section class="admin-card" aria-labelledby="formTitle">
+                    <h2 id="formTitle">Event</h2>
+                    <p class="admin-note" id="builtinNote" hidden>This is the event that came with the website. Save it once to manage it from here; until then it is only used when no other event is chosen.</p>
+
+                    <div class="admin-summary" id="summary" hidden></div>
+
+                    <form id="eventForm" novalidate>
+                        <p class="form-error" id="formError" role="alert"></p>
+
+                        <fieldset>
+                            <legend>Name and place</legend>
+                            <div class="form-group">
+                                <label for="evId">Address name <small>(letters, numbers and dashes; cannot be changed later)</small></label>
+                                <input type="text" id="evId" placeholder="get-together-2027" maxlength="60" required>
+                            </div>
+                            <div class="form-row form-row--2">
+                                <div class="form-group">
+                                    <label for="evNameEn">Name in English</label>
+                                    <input type="text" id="evNameEn" maxlength="120" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="evNameHu">Name in Hungarian</label>
+                                    <input type="text" id="evNameHu" maxlength="120" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="evLocation">Place (shown on the page)</label>
+                                <input type="text" id="evLocation" maxlength="200" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="evMapQuery">Place for Google Maps <small>(what to search for; optional)</small></label>
+                                <input type="text" id="evMapQuery" maxlength="200">
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>When <small>(Budapest time)</small></legend>
+                            <div class="form-row form-row--2">
+                                <div class="form-group">
+                                    <label for="evStarts">Starts</label>
+                                    <input type="datetime-local" id="evStarts" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="evEnds">Ends</label>
+                                    <input type="datetime-local" id="evEnds" required>
+                                </div>
+                            </div>
+                            <p class="admin-note">For a weekend on 8&ndash;9 August, start on 8 August 00:00 and end on 10 August 00:00.</p>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Registration</legend>
+                            <div class="form-group form-group--checkbox">
+                                <label><input type="checkbox" id="evRegOpen"> <span>Registration is open</span></label>
+                            </div>
+                            <div class="form-row form-row--2">
+                                <div class="form-group">
+                                    <label for="evClosesAt">Closes <small>(optional, otherwise at the start)</small></label>
+                                    <input type="datetime-local" id="evClosesAt">
+                                </div>
+                                <div class="form-group">
+                                    <label for="evCapacity">Maximum people <small>(optional)</small></label>
+                                    <input type="number" id="evCapacity" min="1" step="1" inputmode="numeric">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="evRegUrl">Registration form link <small>(optional; used when the built-in form is not running)</small></label>
+                                <input type="url" id="evRegUrl" placeholder="https://" maxlength="500">
+                            </div>
+                            <div class="form-group">
+                                <label for="evFacebook">Facebook event link <small>(optional)</small></label>
+                                <input type="url" id="evFacebook" placeholder="https://" maxlength="500">
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Prices</legend>
+                            <div class="form-group">
+                                <label for="evCurrency">Currency</label>
+                                <input type="text" id="evCurrency" value="HUF" maxlength="3" class="admin-short">
+                            </div>
+                            <p class="admin-note">Add an earlybird price by giving a row an &ldquo;until&rdquo; date. The last row is the regular price and has no date.</p>
+                            <div id="tiers"></div>
+                            <button type="button" class="btn btn--small btn--outline" id="addTier">Add a price</button>
+                        </fieldset>
+
+                        <div class="form-group form-group--checkbox">
+                            <label><input type="checkbox" id="evMakeCurrent"> <span>Show this event on the website</span></label>
+                        </div>
+
+                        <div class="admin-actions">
+                            <button type="submit" class="btn btn--primary" id="saveBtn">Save</button>
+                            <button type="button" class="btn btn--outline" id="makeCurrentBtn" hidden>Show on the website</button>
+                            <button type="button" class="btn btn--outline" id="csvBtn" hidden>Download registrations (CSV)</button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        </div>
+
+        <p class="admin-status" id="status" role="status"></p>
+    </main>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { validateEventInput } from '../event.js';
 import { requireAdmin } from '../middleware.js';
 
 const STATUSES = new Set(['pending', 'paid', 'cancelled']);
@@ -40,7 +41,7 @@ function parseId(req, res) {
  *   curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
  *        -d '{"status":"paid"}' https://hunghanians.hu/api/admin/registrations/12
  */
-export function adminRoutes({ db, event, config }) {
+export function adminRoutes({ db, getEvent, fallbackEvent, config }) {
     const router = Router();
     router.use(requireAdmin(config.adminToken));
     router.use((req, res, next) => {
@@ -48,7 +49,41 @@ export function adminRoutes({ db, event, config }) {
         next();
     });
 
+    // The event the request is about: ?event=<id>, or the one the website currently shows.
+    const eventFor = async (req) => {
+        const id = req.query.event;
+        if (!id) return getEvent();
+        return (await db.getEvent(String(id))) ?? (fallbackEvent.id === id ? fallbackEvent : null);
+    };
+
+    router.get('/events', async (req, res) => {
+        const saved = await db.listEvents();
+        const currentId = saved.find((e) => e.current)?.id ?? fallbackEvent.id;
+        // The built-in event stays in the list until it has been saved, so its registrations can still be found.
+        const builtin = { id: fallbackEvent.id, current: currentId === fallbackEvent.id, builtin: true, updatedAt: null, data: fallbackEvent };
+        res.json({ currentId, events: saved.some((e) => e.id === fallbackEvent.id) ? saved : [...saved, builtin] });
+    });
+
+    router.put('/events/:id', async (req, res) => {
+        const { value, errors } = validateEventInput(req.body, req.params.id);
+        if (Object.keys(errors).length) {
+            return res.status(400).json({ error: Object.values(errors)[0], fields: errors });
+        }
+        await db.saveEvent(value, { makeCurrent: req.body?.makeCurrent === true });
+        const saved = (await db.listEvents()).find((e) => e.id === value.id);
+        res.json(saved);
+    });
+
+    router.post('/events/:id/current', async (req, res) => {
+        if (!(await db.setCurrentEvent(req.params.id))) {
+            return res.status(404).json({ error: 'Save the event first, then make it current.' });
+        }
+        res.json({ ok: true, currentId: req.params.id });
+    });
+
     router.get('/summary', async (req, res) => {
+        const event = await eventFor(req);
+        if (!event) return res.status(404).json({ error: 'Unknown event' });
         const byStatus = await db.registrationSummary(event.id);
         const active = byStatus.filter((r) => r.status !== 'cancelled');
         const sum = (rows, key) => rows.reduce((acc, r) => acc + r[key], 0);
@@ -69,6 +104,8 @@ export function adminRoutes({ db, event, config }) {
     });
 
     router.get('/registrations', async (req, res) => {
+        const event = await eventFor(req);
+        if (!event) return res.status(404).json({ error: 'Unknown event' });
         const rows = await db.listRegistrations(event.id);
         if (req.query.format === 'csv') {
             res.set('Content-Type', 'text/csv; charset=utf-8');

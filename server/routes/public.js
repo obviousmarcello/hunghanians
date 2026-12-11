@@ -21,7 +21,7 @@ function badRequest(res, errors) {
     return res.status(400).json({ error: first || 'Invalid request.', fields: errors });
 }
 
-export function publicRoutes({ db, event, mailer, config, logger, now = () => new Date() }) {
+export function publicRoutes({ db, getEvent, mailer, config, logger, now = () => new Date() }) {
     const router = Router();
     const limiter = rateLimit(config.rateLimit);
 
@@ -39,6 +39,7 @@ export function publicRoutes({ db, event, mailer, config, logger, now = () => ne
 
     router.get('/event', async (req, res) => {
         res.set('Cache-Control', 'no-cache');
+        const event = await getEvent();
         res.json(publicEvent(event, await db.headcount(event.id), now()));
     });
 
@@ -62,6 +63,7 @@ export function publicRoutes({ db, event, mailer, config, logger, now = () => ne
         const { value, errors } = validateRegistration(body);
         if (Object.keys(errors).length) return badRequest(res, errors);
 
+        const event = await getEvent();
         const at = now();
         const headcount = await db.headcount(event.id);
         const closed = registrationClosedReason(event, headcount, at);

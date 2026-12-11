@@ -19,6 +19,11 @@
             genericError: 'Oops! There was a problem sending your message. Please try again.',
             invalidForm: 'Please fill in all required fields correctly.',
             eventLive: 'The Get Together is happening now.',
+            registrationClosed: {
+                closed: 'Registration is closed.',
+                deadline_passed: 'The registration deadline has passed.',
+                full: 'The event is full.',
+            },
             daysToGo: (n) => (n === 1 ? '1 day to go' : `${n} days to go`),
             total: (amount) => `Total to pay: ${amount}`,
             earlybirdLeft: (days) => (days <= 1 ? 'Earlybird ends today' : `Earlybird · ${days} days left`),
@@ -35,6 +40,11 @@
             genericError: 'Hoppá! Hiba történt az üzenet küldésekor. Kérlek, próbáld újra.',
             invalidForm: 'Kérjük, töltsd ki helyesen az összes kötelező mezőt.',
             eventLive: 'A találkozó most zajlik.',
+            registrationClosed: {
+                closed: 'A regisztráció le van zárva.',
+                deadline_passed: 'A regisztrációs határidő lejárt.',
+                full: 'Az esemény betelt.',
+            },
             daysToGo: (n) => `${n} nap van hátra`,
             total: (amount) => `Fizetendő összeg: ${amount}`,
             earlybirdLeft: (days) => (days <= 1 ? 'Az earlybird ma lejár' : `Earlybird · még ${days} nap`),
@@ -671,6 +681,84 @@
         });
     }
 
+    /* ---------------------------------------------------- event from the API */
+    // The admin page (/admin.html) edits the event; this fills the page from /api/event.
+    // Without the backend the text written in index.html stays as it is.
+
+    const EVENT_TZ = 'Europe/Budapest';
+
+    function eventDates(startsAt, endsAt) {
+        const part = (ms, options, locale = 'en-GB') =>
+            new Intl.DateTimeFormat(locale, { timeZone: EVENT_TZ, ...options }).format(new Date(ms));
+        const start = Date.parse(startsAt);
+        const last = Date.parse(endsAt) - 60_000; // an event ending at midnight ends the day before
+        const startDay = part(start, { day: 'numeric' });
+        const lastDay = part(last, { day: 'numeric' });
+        const sameMonth = part(start, { month: 'numeric', year: 'numeric' }) === part(last, { month: 'numeric', year: 'numeric' });
+        const month = (locale) =>
+            sameMonth
+                ? part(start, { month: 'long', year: 'numeric' }, locale)
+                : `${part(start, { month: 'short' }, locale)} – ${part(last, { month: 'short', year: 'numeric' }, locale)}`;
+        return {
+            day: startDay === lastDay && sameMonth ? startDay : `${startDay}–${lastDay}`,
+            month: { en: month('en-GB'), hu: month('hu-HU') },
+        };
+    }
+
+    function renderEvent(event) {
+        if (!event?.id) return;
+
+        const title = $('.when-title');
+        if (title && event.name?.en) {
+            title.dataset.en = event.name.en;
+            title.dataset.hu = event.name.hu || event.name.en;
+            title.textContent = title.dataset[currentLang];
+        }
+
+        const dates = event.startsAt && event.endsAt ? eventDates(event.startsAt, event.endsAt) : null;
+        if (dates) {
+            $('.when-day').textContent = dates.day;
+            const month = $('.when-month');
+            month.dataset.en = dates.month.en;
+            month.dataset.hu = dates.month.hu;
+            month.textContent = dates.month[currentLang];
+        }
+
+        if (event.location) $('.when-place').textContent = event.location;
+
+        if (event.mapQuery) {
+            const query = encodeURIComponent(event.mapQuery);
+            const link = $('[data-maps-link]');
+            if (link) link.href = `https://www.google.com/maps/search/?api=1&query=${query}`;
+            const wrapper = $('#mapWrapper');
+            if (wrapper) {
+                wrapper.dataset.src = `https://www.google.com/maps?q=${query}&output=embed`;
+                wrapper.replaceChildren(); // reload the map for this place if it was already open
+            }
+        }
+
+        $$('.js-register').forEach((a) => {
+            if (event.registrationUrl) a.href = event.registrationUrl;
+        });
+        $$('[data-facebook]').forEach((a) => {
+            if (event.facebookUrl) a.href = event.facebookUrl;
+            a.closest('li')?.toggleAttribute('hidden', !event.facebookUrl);
+            if (!a.closest('li')) a.toggleAttribute('hidden', !event.facebookUrl);
+        });
+
+        // Registration closed (by the organisers, the deadline or a full event): say so instead of offering the buttons.
+        const closed = event.registrationOpen === false;
+        document.documentElement.dataset.registration = closed ? 'closed' : 'open';
+        const note = $('#regNote');
+        if (note) {
+            note.hidden = !closed;
+            note.textContent = closed ? t('registrationClosed')[event.registrationClosedReason] || t('registrationClosed').closed : '';
+        }
+        document.addEventListener('languagechange', () => {
+            if (note && closed) note.textContent = t('registrationClosed')[event.registrationClosedReason] || t('registrationClosed').closed;
+        });
+    }
+
     /* ------------------------------------------------------------- backend */
 
     /** Detects whether the API is available (it isn't on GitHub Pages). */
@@ -709,6 +797,7 @@
         initContactForm(backendReady);
 
         const backend = await backendReady;
+        renderEvent(backend.event);
         if (backend.event?.startsAt) countdown.setDates(backend.event.startsAt, backend.event.endsAt);
         pricing.update(backend.event);
         initRegistration(backend);

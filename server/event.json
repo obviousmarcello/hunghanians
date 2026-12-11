@@ -14,7 +14,19 @@
     "capacity": null
   },
   "pricing": [
-    { "until": "2026-03-31T23:59:59+02:00", "adult": 10000, "child": 5000, "infant": 0 },
-    { "adult": 10000, "child": 5000, "infant": 0 }
-  ]
+    {
+      "until": "2026-03-31T23:59:59+02:00",
+      "adult": 10000,
+      "child": 5000,
+      "infant": 0
+    },
+    {
+      "adult": 10000,
+      "child": 5000,
+      "infant": 0
+    }
+  ],
+  "mapQuery": "Kelet-Európa Misszió Inárcs",
+  "registrationUrl": "https://docs.google.com/forms/d/1s4tyGlh01djRyoiZPimXUjb_PSEqfbLgj7vmx87SHZI/preview",
+  "facebookUrl": "https://www.facebook.com/events/1213001733667469/"
 }

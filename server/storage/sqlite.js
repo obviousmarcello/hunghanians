@@ -42,6 +42,14 @@ const MIGRATIONS = [
     );
 
     CREATE INDEX idx_registrations_event ON registrations (event_id, status);`,
+
+    // Events edited from the admin page. `data` is the event as JSON (see server/event.js).
+    `CREATE TABLE events (
+        id          TEXT    PRIMARY KEY,
+        data        TEXT    NOT NULL,
+        is_current  INTEGER NOT NULL DEFAULT 0,
+        updated_at  TEXT    NOT NULL
+    );`,
 ];
 
 function migrate(db) {
@@ -63,6 +71,13 @@ const REGISTRATION_COLUMNS = `id, created_at AS createdAt, event_id AS eventId, 
     adults, children, infants, notes, lang, total_fee AS totalFee, currency, status`;
 
 const MESSAGE_COLUMNS = `id, created_at AS createdAt, name, email, subject, message, lang, handled`;
+
+const eventRow = (row) => ({
+    id: row.id,
+    current: row.is_current === 1,
+    updatedAt: row.updated_at,
+    data: JSON.parse(row.data),
+});
 
 /** Opens (and migrates) the SQLite database. Pass ':memory:' for tests. */
 export function openSqlite(file) {
@@ -104,6 +119,16 @@ export function openSqlite(file) {
             `SELECT COALESCE(SUM(adults + children + infants), 0) AS people
              FROM registrations WHERE event_id = ? AND status != 'cancelled'`,
         ),
+
+        listEvents: db.prepare('SELECT id, data, is_current, updated_at FROM events ORDER BY is_current DESC, updated_at DESC'),
+        getEvent: db.prepare('SELECT data FROM events WHERE id = ?'),
+        currentEvent: db.prepare('SELECT data FROM events WHERE is_current = 1'),
+        upsertEvent: db.prepare(
+            `INSERT INTO events (id, data, is_current, updated_at) VALUES (:id, :data, 0, :updatedAt)
+             ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+        ),
+        makeCurrent: db.prepare('UPDATE events SET is_current = CASE WHEN id = ? THEN 1 ELSE 0 END'),
+        countCurrent: db.prepare('SELECT COUNT(*) AS n FROM events WHERE is_current = 1'),
     };
 
     // Same async interface as the MySQL store, so routes don't care which one is used.
@@ -150,6 +175,28 @@ export function openSqlite(file) {
         },
         async headcount(eventId) {
             return stmts.headcount.get(eventId).people;
+        },
+
+        async listEvents() {
+            return stmts.listEvents.all().map(eventRow);
+        },
+        async getEvent(id) {
+            const row = stmts.getEvent.get(id);
+            return row ? JSON.parse(row.data) : null;
+        },
+        async getCurrentEvent() {
+            const row = stmts.currentEvent.get();
+            return row ? JSON.parse(row.data) : null;
+        },
+        async saveEvent(event, { makeCurrent = false } = {}) {
+            stmts.upsertEvent.run({ id: event.id, data: JSON.stringify(event), updatedAt: new Date().toISOString() });
+            // The first event ever saved becomes the current one.
+            if (makeCurrent || stmts.countCurrent.get().n === 0) stmts.makeCurrent.run(event.id);
+        },
+        async setCurrentEvent(id) {
+            if (!stmts.getEvent.get(id)) return false;
+            stmts.makeCurrent.run(id);
+            return true;
         },
     };
 }

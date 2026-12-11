@@ -2,6 +2,7 @@ import path from 'node:path';
 import express from 'express';
 import { ROOT_DIR } from './config.js';
 import { cors, INDEX_CSP, securityHeaders } from './middleware.js';
+import { createEventSource } from './event.js';
 import { adminRoutes } from './routes/admin.js';
 import { publicRoutes } from './routes/public.js';
 
@@ -20,8 +21,10 @@ export function createApp({ config, db, event, mailer, logger = console, now }) 
     api.use(cors(config.corsOrigins));
     api.use(express.json({ limit: '20kb' }));
     api.use(express.urlencoded({ extended: false, limit: '20kb' }));
-    api.use(publicRoutes({ db, event, mailer, config, logger, now }));
-    api.use('/admin', adminRoutes({ db, event, config }));
+    // `event` is the built-in event; the one saved on the admin page takes precedence.
+    const getEvent = createEventSource({ db, fallback: event });
+    api.use(publicRoutes({ db, getEvent, mailer, config, logger, now }));
+    api.use('/admin', adminRoutes({ db, getEvent, fallbackEvent: event, config }));
     api.use((req, res) => res.status(404).json({ error: 'Not found' }));
     app.use('/api', api);
 
@@ -33,6 +36,10 @@ export function createApp({ config, db, event, mailer, logger = console, now }) 
     };
     app.get(['/', '/index.html'], sendPage('index.html', INDEX_CSP));
     app.get('/gallery.html', sendPage('gallery.html', INDEX_CSP));
+    app.get('/admin.html', (req, res, next) => {
+        res.set('X-Robots-Tag', 'noindex');
+        sendPage('admin.html', INDEX_CSP)(req, res, next);
+    });
     app.get('/ghana_hungary_event.html', sendPage('ghana_hungary_event.html'));
     app.use(
         '/assets',
