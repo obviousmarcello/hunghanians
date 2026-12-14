@@ -291,12 +291,24 @@
     const FEATURED_LAYOUT = ['gallery-item--feature', '', '', '', ''];
     const PAGE_SIZE = 40;
 
+    // The photos are managed on the admin page and served by /api/gallery. Until some have been added
+    // there, the list that came with the website (gallery.json) is shown instead, so the page is never empty.
     let galleryData = null;
     const loadGallery = () => {
-        galleryData ??= fetch(GALLERY_URL, { cache: 'no-cache' }).then((res) => {
+        galleryData ??= (async () => {
+            try {
+                const api = await fetch('/api/gallery', { cache: 'no-cache' });
+                if (api.ok) {
+                    const data = await api.json();
+                    if (data.photos.length) return data;
+                }
+            } catch {
+                /* fall back to the static list */
+            }
+            const res = await fetch(GALLERY_URL, { cache: 'no-cache' });
             if (!res.ok) throw new Error(`Gallery request failed with ${res.status}`);
             return res.json();
-        });
+        })();
         return galleryData;
     };
 

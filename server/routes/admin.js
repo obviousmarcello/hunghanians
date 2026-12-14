@@ -1,6 +1,7 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { validateEventInput } from '../event.js';
 import { requireAdmin } from '../middleware.js';
+import { galleryAdminRoutes } from './gallery.js';
 import { publicPhoto } from './photos.js';
 
 const STATUSES = new Set(['pending', 'paid', 'cancelled']);
@@ -42,7 +43,7 @@ function parseId(req, res) {
  *   curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
  *        -d '{"status":"paid"}' https://hunghanians.hu/api/admin/registrations/12
  */
-export function adminRoutes({ db, getEvent, fallbackEvent, config, photos = null, logger = console }) {
+export function adminRoutes({ db, getEvent, fallbackEvent, config, photos = null, gallery = null, logger = console }) {
     const router = Router();
     router.use(requireAdmin(config.adminToken));
     router.use((req, res, next) => {
@@ -140,6 +141,9 @@ export function adminRoutes({ db, getEvent, fallbackEvent, config, photos = null
         if (!(await db.setMessageHandled(id, req.body.handled))) return res.status(404).json({ error: 'Not found' });
         res.json({ ok: true });
     });
+
+    // ---- The website's own gallery (photos, albums, import) ----
+    router.use('/gallery', express.json({ limit: '4mb' }), galleryAdminRoutes({ db, gallery, logger }));
 
     // ---- Guest photos ----
     const needPhotos = (req, res, next) =>

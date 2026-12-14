@@ -91,6 +91,7 @@
             sessionStorage.setItem(TOKEN_KEY, token);
             showSignedIn(true);
             $('loginError').textContent = '';
+            loadGallery();
         } catch (err) {
             token = '';
             sessionStorage.removeItem(TOKEN_KEY);
@@ -388,6 +389,238 @@
             say(err.message, { error: true });
         }
     }
+
+    /* ------------------------------------------------------ gallery photos */
+
+    let gallery = { albums: [], photos: [], stats: { photos: 0, bytes: 0 } };
+    let galleryAlbum = 'all';
+
+    async function loadGallery() {
+        try {
+            gallery = await api('/gallery');
+        } catch (err) {
+            if (err.unauthorized) return signOut();
+            $('galleryPanel').hidden = true; // photo storage is not set up
+            return;
+        }
+        $('galleryPanel').hidden = false;
+        const mb = (gallery.stats.bytes / 1_000_000).toFixed(1);
+        $('galleryStats').textContent = `${gallery.stats.photos} photos in the gallery, ${mb} MB (the free Supabase plan has 1000 MB for all photos together).`;
+        renderAlbums();
+        renderGalleryGrid();
+        checkImport();
+    }
+
+    const albumTitle = (id) => gallery.albums.find((a) => a.id === id)?.title.en ?? id;
+
+    function renderAlbums() {
+        const counts = {};
+        gallery.photos.forEach((p) => (counts[p.album] = (counts[p.album] || 0) + 1));
+        $('albumList').replaceChildren(
+            ...gallery.albums.map((album) => {
+                const li = document.createElement('li');
+                const label = document.createElement('span');
+                label.textContent = `${album.title.en} / ${album.title.hu} (${album.id}), ${counts[album.id] || 0} photos `;
+                const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small btn--outline', textContent: 'Delete' });
+                remove.disabled = Boolean(counts[album.id]);
+                remove.title = remove.disabled ? 'Move or delete the photos first' : '';
+                remove.addEventListener('click', () => galleryAction(`/gallery/albums/${encodeURIComponent(album.id)}`, { method: 'DELETE' }));
+                li.append(label, remove);
+                return li;
+            }),
+        );
+        const options = () => gallery.albums.map((a) => Object.assign(document.createElement('option'), { value: a.id, textContent: a.title.en }));
+        const chosen = $('uploadAlbum').value;
+        $('uploadAlbum').replaceChildren(...options());
+        if (gallery.albums.some((a) => a.id === chosen)) $('uploadAlbum').value = chosen;
+
+        const chip = (id, label) => {
+            const b = Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: label });
+            b.setAttribute('aria-pressed', String(id === galleryAlbum));
+            b.addEventListener('click', () => {
+                galleryAlbum = id;
+                renderAlbums();
+                renderGalleryGrid();
+            });
+            return b;
+        };
+        $('galleryFilter').replaceChildren(chip('all', `All (${gallery.photos.length})`), ...gallery.albums.map((a) => chip(a.id, `${a.title.en} (${counts[a.id] || 0})`)));
+    }
+
+    function renderGalleryGrid() {
+        const shown = gallery.photos.filter((p) => galleryAlbum === 'all' || p.album === galleryAlbum);
+        $('galleryGrid').replaceChildren(...shown.map(galleryCard));
+    }
+
+    function galleryCard(photo) {
+        const li = document.createElement('li');
+        li.className = 'admin-photo admin-photo--edit';
+        const img = Object.assign(document.createElement('img'), { src: photo.src[480], alt: '', loading: 'lazy', width: photo.width, height: photo.height });
+        const link = Object.assign(document.createElement('a'), { href: photo.src[1920], target: '_blank', rel: 'noopener' });
+        link.append(img);
+
+        const field = (labelText, control) => {
+            const wrap = document.createElement('label');
+            wrap.className = 'admin-mini';
+            wrap.append(Object.assign(document.createElement('span'), { textContent: labelText }), control);
+            return wrap;
+        };
+        const album = document.createElement('select');
+        gallery.albums.forEach((a) => album.append(Object.assign(document.createElement('option'), { value: a.id, textContent: a.title.en })));
+        album.value = photo.album;
+        const captionEn = Object.assign(document.createElement('input'), { type: 'text', maxLength: 300, value: photo.caption.en });
+        const captionHu = Object.assign(document.createElement('input'), { type: 'text', maxLength: 300, value: photo.caption.hu });
+        const featured = document.createElement('select');
+        featured.append(Object.assign(document.createElement('option'), { value: '', textContent: 'Not on the home page' }));
+        for (let n = 1; n <= 5; n++) featured.append(Object.assign(document.createElement('option'), { value: String(n), textContent: `Home page, place ${n}` }));
+        featured.value = photo.featured ? String(photo.featured) : '';
+
+        const save = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small btn--primary', textContent: 'Save' });
+        save.addEventListener('click', () =>
+            galleryAction(`/gallery/photos/${photo.dbId}`, {
+                method: 'PATCH',
+                body: { album: album.value, caption: { en: captionEn.value, hu: captionHu.value }, featured: featured.value ? Number(featured.value) : null },
+            }, 'Saved.'),
+        );
+        const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small btn--outline', textContent: 'Delete' });
+        remove.addEventListener('click', () => {
+            if (confirm('Delete this photo for good?')) galleryAction(`/gallery/photos/${photo.dbId}`, { method: 'DELETE' });
+        });
+        const actions = document.createElement('div');
+        actions.className = 'admin-photo-actions';
+        actions.append(save, remove);
+        li.append(link, field('Album', album), field('Caption (English)', captionEn), field('Caption (Hungarian)', captionHu), field('Home page', featured), actions);
+        return li;
+    }
+
+    async function galleryAction(path, options, doneMessage) {
+        try {
+            await api(path, options);
+            await loadGallery();
+            if (doneMessage) say(doneMessage);
+        } catch (err) {
+            if (err.unauthorized) return signOut();
+            say(err.message, { error: true });
+        }
+    }
+
+    /* Photos that came with the website (the old gallery.json) can be copied into the photo storage once. */
+    async function checkImport() {
+        try {
+            const { total, remaining } = await api('/gallery/import');
+            $('importBox').hidden = remaining === 0;
+            $('importText').textContent = `${remaining} of the ${total} photos that came with the website are not in the photo storage yet.`;
+        } catch {
+            $('importBox').hidden = true;
+        }
+    }
+
+    async function runImport() {
+        const button = $('importBtn');
+        button.disabled = true;
+        try {
+            for (let guard = 0; guard < 50; guard++) {
+                const result = await api('/gallery/import', { method: 'POST', body: {} });
+                $('importText').textContent = `Copying... ${result.total - result.remaining} of ${result.total} done.`;
+                if (result.remaining === 0 || result.imported === 0) break;
+            }
+            await loadGallery();
+            say('The photos are now in the photo storage.');
+        } catch (err) {
+            if (err.unauthorized) return signOut();
+            say(err.message, { error: true });
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    /** Draws the picture smaller on a canvas: a fresh JPEG without camera data (no GPS location). */
+    async function toJpeg(bitmap, maxSide, quality) {
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = Object.assign(document.createElement('canvas'), { width, height });
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(bitmap, 0, 0, width, height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (!blob) throw new Error('Could not convert the photo.');
+        return blob;
+    }
+
+    const blobToBase64 = (blob) =>
+        new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+
+    /** The average colour, shown while the photo loads. */
+    function averageColor(bitmap) {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0, 1, 1);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    }
+
+    async function uploadGalleryPhotos(event) {
+        event.preventDefault();
+        const error = $('galleryError');
+        error.textContent = '';
+        const files = [...$('galleryFiles').files];
+        if (!$('uploadAlbum').value) return void (error.textContent = 'Add an album first.');
+        if (!files.length) return void (error.textContent = 'Choose at least one photo.');
+
+        const progress = $('galleryProgress');
+        $('galleryUploadBtn').disabled = true;
+        progress.hidden = false;
+        progress.max = files.length;
+        progress.value = 0;
+        let failed = 0;
+        for (const [i, file] of files.entries()) {
+            say(`Uploading photo ${i + 1} of ${files.length}...`);
+            try {
+                const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                const [v480, v960, v1920] = await Promise.all([toJpeg(bitmap, 480, 0.8), toJpeg(bitmap, 960, 0.82), toJpeg(bitmap, 1920, 0.86)]);
+                const color = averageColor(bitmap);
+                bitmap.close?.();
+                await api('/gallery/photos', {
+                    method: 'POST',
+                    body: {
+                        album: $('uploadAlbum').value,
+                        color,
+                        caption: { en: $('uploadCaptionEn').value, hu: $('uploadCaptionHu').value },
+                        v480: await blobToBase64(v480),
+                        v960: await blobToBase64(v960),
+                        v1920: await blobToBase64(v1920),
+                    },
+                });
+            } catch (err) {
+                if (err.unauthorized) return signOut();
+                console.error(err);
+                failed++;
+                error.textContent = `${failed} photo${failed === 1 ? '' : 's'} could not be uploaded: ${err.message}`;
+            }
+            progress.value = i + 1;
+        }
+        progress.hidden = true;
+        $('galleryUploadBtn').disabled = false;
+        $('galleryFiles').value = '';
+        await loadGallery();
+        say(failed ? `Uploaded ${files.length - failed} of ${files.length} photos.` : `Uploaded ${files.length} photo${files.length === 1 ? '' : 's'}.`, { error: Boolean(failed) });
+    }
+
+    $('albumForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = $('albumId').value.trim();
+        galleryAction(`/gallery/albums/${encodeURIComponent(id)}`, { method: 'PUT', body: { title: { en: $('albumEn').value, hu: $('albumHu').value } } }, 'Album saved.');
+        $('albumForm').reset();
+    });
+    $('galleryUploadForm').addEventListener('submit', uploadGalleryPhotos);
+    $('importBtn').addEventListener('click', runImport);
 
     /* -------------------------------------------------------------- boot */
 

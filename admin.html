@@ -157,6 +157,67 @@
                     </section>
                 </section>
             </div>
+
+            <!-- ------------------------------ gallery ------------------------------ -->
+            <section class="admin-card admin-gallery" id="galleryPanel" aria-labelledby="galleryTitle">
+                <h2 id="galleryTitle">Gallery photos</h2>
+                <p class="admin-note">The photos of the gallery page and the home page. Photos that guests add to an event are managed under each event above.</p>
+
+                <div class="admin-summary" id="importBox" hidden>
+                    <p id="importText"></p>
+                    <button type="button" class="btn btn--small btn--primary" id="importBtn">Copy them into the photo storage</button>
+                </div>
+                <p class="admin-summary" id="galleryStats"></p>
+
+                <h3>Albums</h3>
+                <ul class="admin-albums" id="albumList"></ul>
+                <form id="albumForm" class="admin-inline" novalidate>
+                    <div class="form-group">
+                        <label for="albumId">Address <small>(letters, numbers, dashes)</small></label>
+                        <input type="text" id="albumId" maxlength="60" placeholder="get-together-2027">
+                    </div>
+                    <div class="form-group">
+                        <label for="albumEn">Name in English</label>
+                        <input type="text" id="albumEn" maxlength="200">
+                    </div>
+                    <div class="form-group">
+                        <label for="albumHu">Name in Hungarian</label>
+                        <input type="text" id="albumHu" maxlength="200">
+                    </div>
+                    <button type="submit" class="btn btn--small btn--outline">Add or rename album</button>
+                </form>
+
+                <h3>Add photos</h3>
+                <form id="galleryUploadForm" novalidate>
+                    <p class="form-error" id="galleryError" role="alert"></p>
+                    <div class="form-row form-row--2">
+                        <div class="form-group">
+                            <label for="uploadAlbum">Album</label>
+                            <select id="uploadAlbum"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="galleryFiles">Photos</label>
+                            <input type="file" id="galleryFiles" accept="image/*" multiple>
+                        </div>
+                    </div>
+                    <div class="form-row form-row--2">
+                        <div class="form-group">
+                            <label for="uploadCaptionEn">Caption in English <small>(optional, for all chosen photos)</small></label>
+                            <input type="text" id="uploadCaptionEn" maxlength="300">
+                        </div>
+                        <div class="form-group">
+                            <label for="uploadCaptionHu">Caption in Hungarian <small>(optional)</small></label>
+                            <input type="text" id="uploadCaptionHu" maxlength="300">
+                        </div>
+                    </div>
+                    <progress id="galleryProgress" max="1" value="0" hidden></progress>
+                    <button type="submit" class="btn btn--primary" id="galleryUploadBtn">Upload</button>
+                </form>
+
+                <h3>Photos</h3>
+                <div class="album-filters" id="galleryFilter" role="group" aria-label="Show album"></div>
+                <ul class="admin-gallery-grid" id="galleryGrid"></ul>
+            </section>
         </div>
 
         <p class="admin-status" id="status" role="status"></p>

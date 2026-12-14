@@ -11,7 +11,9 @@ export { createResilientStorage, ServiceUnavailableError } from './resilient.js'
  *   setRegistrationStatus, registrationSummary, headcount,
  *   listEvents, getEvent, getCurrentEvent, saveEvent, setCurrentEvent,
  *   createGuestPhoto, getGuestPhoto, listGuestPhotos, reportGuestPhoto,
- *   setGuestPhotoStatus, deleteGuestPhoto, guestPhotoStats
+ *   setGuestPhotoStatus, deleteGuestPhoto, guestPhotoStats,
+ *   listGalleryAlbums, saveGalleryAlbum, deleteGalleryAlbum, listGalleryPhotos, getGalleryPhoto,
+ *   getGalleryPhotoBySlug, createGalleryPhoto, updateGalleryPhoto, deleteGalleryPhoto, galleryStats
  */
 export async function openStorage(database) {
     if (database.client === 'mysql') {

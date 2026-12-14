@@ -66,6 +66,33 @@ const MIGRATIONS = [
     );
 
     CREATE INDEX idx_guest_photos_event ON guest_photos (event_id, status);`,
+
+    // The photos of the website's own gallery (managed on the admin page). Files are in photo storage.
+    `CREATE TABLE gallery_albums (
+        id          TEXT    PRIMARY KEY,
+        title_en    TEXT    NOT NULL,
+        title_hu    TEXT    NOT NULL,
+        position    INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE gallery_photos (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        slug        TEXT    NOT NULL UNIQUE,
+        folder      TEXT    NOT NULL,
+        ext         TEXT    NOT NULL,
+        album_id    TEXT    NOT NULL,
+        width       INTEGER NOT NULL,
+        height      INTEGER NOT NULL,
+        color       TEXT    NOT NULL,
+        caption_en  TEXT    NOT NULL DEFAULT '',
+        caption_hu  TEXT    NOT NULL DEFAULT '',
+        featured    INTEGER NULL,
+        position    INTEGER NOT NULL,
+        bytes       INTEGER NOT NULL
+    );
+
+    CREATE INDEX idx_gallery_photos_album ON gallery_photos (album_id, position);`,
 ];
 
 function migrate(db) {
@@ -90,6 +117,26 @@ const MESSAGE_COLUMNS = `id, created_at AS createdAt, name, email, subject, mess
 
 const PHOTO_COLUMNS = `id, created_at AS createdAt, event_id AS eventId, path, thumb_path AS thumbPath,
     width, height, bytes, status, reports`;
+
+const GALLERY_COLUMNS = `id, created_at AS createdAt, slug, folder, ext, album_id AS album, width, height, color,
+    caption_en, caption_hu, featured, position, bytes`;
+
+const galleryRow = (row) =>
+    row && {
+        id: row.id,
+        createdAt: row.createdAt,
+        slug: row.slug,
+        folder: row.folder,
+        ext: row.ext,
+        album: row.album,
+        width: row.width,
+        height: row.height,
+        color: row.color,
+        caption: { en: row.caption_en, hu: row.caption_hu },
+        featured: row.featured ?? null,
+        position: row.position,
+        bytes: row.bytes,
+    };
 
 const eventRow = (row) => ({
     id: row.id,
@@ -165,6 +212,31 @@ export function openSqlite(file) {
         ),
         deletePhoto: db.prepare('DELETE FROM guest_photos WHERE id = ?'),
         photoStats: db.prepare('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM guest_photos'),
+
+        listAlbums: db.prepare('SELECT id, title_en, title_hu, position FROM gallery_albums ORDER BY position, id'),
+        upsertAlbum: db.prepare(
+            `INSERT INTO gallery_albums (id, title_en, title_hu, position) VALUES (:id, :en, :hu, :position)
+             ON CONFLICT (id) DO UPDATE SET title_en = excluded.title_en, title_hu = excluded.title_hu`,
+        ),
+        albumPhotoCount: db.prepare('SELECT COUNT(*) AS n FROM gallery_photos WHERE album_id = ?'),
+        albumExists: db.prepare('SELECT 1 AS ok FROM gallery_albums WHERE id = ?'),
+        deleteAlbum: db.prepare('DELETE FROM gallery_albums WHERE id = ?'),
+        maxAlbumPosition: db.prepare('SELECT COALESCE(MAX(position), 0) AS p FROM gallery_albums'),
+        listGallery: db.prepare(`SELECT ${GALLERY_COLUMNS} FROM gallery_photos ORDER BY position, id DESC`),
+        getGallery: db.prepare(`SELECT ${GALLERY_COLUMNS} FROM gallery_photos WHERE id = ?`),
+        getGalleryBySlug: db.prepare(`SELECT ${GALLERY_COLUMNS} FROM gallery_photos WHERE slug = ?`),
+        minGalleryPosition: db.prepare('SELECT COALESCE(MIN(position), 1) AS p FROM gallery_photos'),
+        insertGallery: db.prepare(
+            `INSERT INTO gallery_photos
+                (slug, folder, ext, album_id, width, height, color, caption_en, caption_hu, featured, position, bytes)
+             VALUES (:slug, :folder, :ext, :album, :width, :height, :color, :captionEn, :captionHu, :featured, :position, :bytes)`,
+        ),
+        updateGallery: db.prepare(
+            `UPDATE gallery_photos SET album_id = :album, caption_en = :captionEn, caption_hu = :captionHu, featured = :featured WHERE id = :id`,
+        ),
+        clearFeatured: db.prepare('UPDATE gallery_photos SET featured = NULL WHERE featured = :featured AND id != :id'),
+        deleteGallery: db.prepare('DELETE FROM gallery_photos WHERE id = ?'),
+        galleryStats: db.prepare('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM gallery_photos'),
     };
 
     // Same async interface as the MySQL store, so routes don't care which one is used.
@@ -258,6 +330,62 @@ export function openSqlite(file) {
             stmts.deletePhoto.run(id);
             return photo;
         },
+        async listGalleryAlbums() {
+            return stmts.listAlbums.all().map((a) => ({ id: a.id, title: { en: a.title_en, hu: a.title_hu }, position: a.position }));
+        },
+        async saveGalleryAlbum({ id, title }) {
+            stmts.upsertAlbum.run({ id, en: title.en, hu: title.hu, position: stmts.maxAlbumPosition.get().p + 1 });
+        },
+        /** Returns 'ok', 'missing' or 'not_empty' (an album with photos cannot be deleted). */
+        async deleteGalleryAlbum(id) {
+            if (!stmts.albumExists.get(id)) return 'missing';
+            if (stmts.albumPhotoCount.get(id).n > 0) return 'not_empty';
+            stmts.deleteAlbum.run(id);
+            return 'ok';
+        },
+        async listGalleryPhotos() {
+            return stmts.listGallery.all().map(galleryRow);
+        },
+        async getGalleryPhoto(id) {
+            return galleryRow(stmts.getGallery.get(id)) ?? null;
+        },
+        async getGalleryPhotoBySlug(slug) {
+            return galleryRow(stmts.getGalleryBySlug.get(slug)) ?? null;
+        },
+        async createGalleryPhoto(p) {
+            const position = p.position ?? stmts.minGalleryPosition.get().p - 1;
+            const { lastInsertRowid } = stmts.insertGallery.run({
+                slug: p.slug, folder: p.folder, ext: p.ext, album: p.album, width: p.width, height: p.height, color: p.color,
+                captionEn: p.caption?.en ?? '', captionHu: p.caption?.hu ?? '', featured: p.featured ?? null, position, bytes: p.bytes,
+            });
+            if (p.featured) stmts.clearFeatured.run({ featured: p.featured, id: Number(lastInsertRowid) });
+            return galleryRow(stmts.getGallery.get(Number(lastInsertRowid)));
+        },
+        async updateGalleryPhoto(id, patch) {
+            const current = stmts.getGallery.get(id);
+            if (!current) return null;
+            const next = {
+                id,
+                album: patch.album ?? current.album,
+                captionEn: patch.caption?.en ?? current.caption_en,
+                captionHu: patch.caption?.hu ?? current.caption_hu,
+                featured: 'featured' in patch ? patch.featured : current.featured,
+            };
+            stmts.updateGallery.run(next);
+            if (next.featured) stmts.clearFeatured.run({ featured: next.featured, id });
+            return galleryRow(stmts.getGallery.get(id));
+        },
+        async deleteGalleryPhoto(id) {
+            const row = galleryRow(stmts.getGallery.get(id));
+            if (!row) return null;
+            stmts.deleteGallery.run(id);
+            return row;
+        },
+        async galleryStats() {
+            const { photos, bytes } = stmts.galleryStats.get();
+            return { photos: Number(photos), bytes: Number(bytes) };
+        },
+
         async guestPhotoStats() {
             const { photos, bytes } = stmts.photoStats.get();
             return { photos: Number(photos), bytes: Number(bytes) };

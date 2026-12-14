@@ -70,6 +70,38 @@ CREATE INDEX IF NOT EXISTS idx_guest_photos_event ON public.guest_photos (event_
 ALTER TABLE public.guest_photos ENABLE ROW LEVEL SECURITY;
 INSERT INTO public.schema_migrations (version, applied_at) VALUES (3, now()) ON CONFLICT DO NOTHING;
 
+-- The website's own gallery (managed on the admin page; files are in the Storage bucket `gallery`).
+CREATE TABLE IF NOT EXISTS public.gallery_albums (
+    id          VARCHAR(100)  PRIMARY KEY,
+    title_en    VARCHAR(200)  NOT NULL,
+    title_hu    VARCHAR(200)  NOT NULL,
+    position    INTEGER       NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS public.gallery_photos (
+    id          SERIAL        PRIMARY KEY,
+    created_at  TIMESTAMPTZ   NOT NULL,
+    slug        VARCHAR(60)   NOT NULL UNIQUE,
+    folder      VARCHAR(100)  NOT NULL,
+    ext         VARCHAR(5)    NOT NULL,
+    album_id    VARCHAR(100)  NOT NULL,
+    width       INTEGER       NOT NULL,
+    height      INTEGER       NOT NULL,
+    color       VARCHAR(9)    NOT NULL,
+    caption_en  VARCHAR(300)  NOT NULL DEFAULT '',
+    caption_hu  VARCHAR(300)  NOT NULL DEFAULT '',
+    featured    SMALLINT      NULL,
+    position    INTEGER       NOT NULL,
+    bytes       INTEGER       NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gallery_photos_album ON public.gallery_photos (album_id, position);
+ALTER TABLE public.gallery_albums ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gallery_photos ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.schema_migrations (version, applied_at) VALUES (4, now()) ON CONFLICT DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('gallery', 'gallery', true, 3000000, ARRAY['image/jpeg', 'image/webp'])
+ON CONFLICT (id) DO NOTHING;
+
 -- Public bucket: the photo files are served straight from Supabase's CDN. Only the server
 -- (with the service key) can add or delete files; visitors cannot list or write anything.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -77,19 +109,21 @@ VALUES ('event-photos', 'event-photos', true, 3000000, ARRAY['image/jpeg'])
 ON CONFLICT (id) DO NOTHING;
 
 -- Supabase's public API keys (anon, authenticated) must never see this data.
-REVOKE ALL ON public.messages, public.registrations, public.events, public.guest_photos, public.schema_migrations FROM anon, authenticated;
-REVOKE ALL ON SEQUENCE public.messages_id_seq, public.registrations_id_seq, public.guest_photos_id_seq FROM anon, authenticated;
+REVOKE ALL ON public.messages, public.registrations, public.events, public.guest_photos, public.gallery_albums, public.gallery_photos, public.schema_migrations FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.messages_id_seq, public.registrations_id_seq, public.guest_photos_id_seq, public.gallery_photos_id_seq FROM anon, authenticated;
 
 -- The website connects as this role only (least privilege).
 CREATE ROLE hh_app LOGIN PASSWORD 'CHANGE-ME';
 GRANT USAGE ON SCHEMA public TO hh_app;
 GRANT SELECT, INSERT, UPDATE ON public.messages, public.registrations, public.events TO hh_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.guest_photos TO hh_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.guest_photos, public.gallery_albums, public.gallery_photos TO hh_app;
 GRANT SELECT ON public.schema_migrations TO hh_app;
-GRANT USAGE, SELECT ON SEQUENCE public.messages_id_seq, public.registrations_id_seq, public.guest_photos_id_seq TO hh_app;
+GRANT USAGE, SELECT ON SEQUENCE public.messages_id_seq, public.registrations_id_seq, public.guest_photos_id_seq, public.gallery_photos_id_seq TO hh_app;
 
 CREATE POLICY hh_app_all ON public.messages FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_all ON public.registrations FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_all ON public.events FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_all ON public.guest_photos FOR ALL TO hh_app USING (true) WITH CHECK (true);
+CREATE POLICY hh_app_all ON public.gallery_albums FOR ALL TO hh_app USING (true) WITH CHECK (true);
+CREATE POLICY hh_app_all ON public.gallery_photos FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_read ON public.schema_migrations FOR SELECT TO hh_app USING (true);
