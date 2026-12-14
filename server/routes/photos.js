@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express, { Router } from 'express';
 import { cleanJpeg, JpegError } from '../jpeg.js';
 import { rateLimit } from '../middleware.js';
+import { contentTypeOf } from '../photostore.js';
 
 const MAX_FULL_BYTES = 2_500_000;
 const MAX_THUMB_BYTES = 250_000;
@@ -67,7 +68,7 @@ export function photoRoutes({ db, photos, fallbackEvent, config, logger }) {
         if (photos.kind !== 'disk') return res.status(404).json({ error: 'Not found' });
         try {
             const file = await photos.read(req.params[0]);
-            res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
+            res.set({ 'Content-Type': contentTypeOf(req.params[0]), 'Cache-Control': 'public, max-age=31536000, immutable' });
             res.send(file);
         } catch {
             res.status(404).json({ error: 'Not found' });

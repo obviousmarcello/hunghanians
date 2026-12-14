@@ -127,6 +127,9 @@ export function loadConfig(env = process.env) {
         supabaseUrl: env.SUPABASE_URL || null,
         supabaseServiceKey: env.SUPABASE_SERVICE_KEY || null,
         photoDir: env.PHOTO_DIR || path.join(ROOT_DIR, 'data', 'guest-photos'),
+        // The website's own gallery photos (admin page): a second bucket, or a folder on disk.
+        galleryBucket: env.GALLERY_BUCKET || 'gallery',
+        galleryDir: env.GALLERY_DIR || path.join(ROOT_DIR, 'data', 'gallery-photos'),
         // A serverless host has no disk that lasts, so uploads need Supabase Storage there.
         photosEnabled: Boolean((env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) || !env.VERCEL),
         photoRateLimit: {

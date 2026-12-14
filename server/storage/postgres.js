@@ -75,6 +75,34 @@ const MIGRATIONS = [
         'CREATE INDEX IF NOT EXISTS idx_guest_photos_event ON guest_photos (event_id, status)',
         'ALTER TABLE guest_photos ENABLE ROW LEVEL SECURITY',
     ],
+    [
+        // The photos of the website's own gallery (managed on the admin page). Files are in photo storage.
+        `CREATE TABLE IF NOT EXISTS gallery_albums (
+            id          VARCHAR(100)  PRIMARY KEY,
+            title_en    VARCHAR(200)  NOT NULL,
+            title_hu    VARCHAR(200)  NOT NULL,
+            position    INTEGER       NOT NULL DEFAULT 0
+        )`,
+        `CREATE TABLE IF NOT EXISTS gallery_photos (
+            id          SERIAL        PRIMARY KEY,
+            created_at  TIMESTAMPTZ   NOT NULL,
+            slug        VARCHAR(60)   NOT NULL UNIQUE,
+            folder      VARCHAR(100)  NOT NULL,
+            ext         VARCHAR(5)    NOT NULL,
+            album_id    VARCHAR(100)  NOT NULL,
+            width       INTEGER       NOT NULL,
+            height      INTEGER       NOT NULL,
+            color       VARCHAR(9)    NOT NULL,
+            caption_en  VARCHAR(300)  NOT NULL DEFAULT '',
+            caption_hu  VARCHAR(300)  NOT NULL DEFAULT '',
+            featured    SMALLINT      NULL,
+            position    INTEGER       NOT NULL,
+            bytes       INTEGER       NOT NULL
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_gallery_photos_album ON gallery_photos (album_id, position)',
+        'ALTER TABLE gallery_albums ENABLE ROW LEVEL SECURITY',
+        'ALTER TABLE gallery_photos ENABLE ROW LEVEL SECURITY',
+    ],
 ];
 
 const UNIQUE_VIOLATION = '23505';
@@ -87,6 +115,26 @@ const REGISTRATION_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", event_id 
 
 const PHOTO_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", event_id AS "eventId", path, thumb_path AS "thumbPath",
     width, height, bytes, status, reports`;
+
+const GALLERY_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", slug, folder, ext, album_id AS album, width, height, color,
+    caption_en, caption_hu, featured, position, bytes`;
+
+const galleryRow = (row) =>
+    row && {
+        id: row.id,
+        createdAt: row.createdAt,
+        slug: row.slug,
+        folder: row.folder,
+        ext: row.ext,
+        album: row.album,
+        width: row.width,
+        height: row.height,
+        color: row.color,
+        caption: { en: row.caption_en, hu: row.caption_hu },
+        featured: row.featured ?? null,
+        position: row.position,
+        bytes: row.bytes,
+    };
 
 const MESSAGE_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", name, email, subject, message, lang, handled`;
 
@@ -307,6 +355,73 @@ export async function openPostgres({ host, port, user, password, database, ssl }
             const { rows } = await query(`DELETE FROM guest_photos WHERE id = $1 RETURNING ${PHOTO_COLUMNS}`, [id]);
             return rows[0] ?? null;
         },
+        async listGalleryAlbums() {
+            const { rows } = await query('SELECT id, title_en, title_hu, position FROM gallery_albums ORDER BY position, id');
+            return rows.map((a) => ({ id: a.id, title: { en: a.title_en, hu: a.title_hu }, position: a.position }));
+        },
+        async saveGalleryAlbum({ id, title }) {
+            await query(
+                `INSERT INTO gallery_albums (id, title_en, title_hu, position)
+                 VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM gallery_albums))
+                 ON CONFLICT (id) DO UPDATE SET title_en = EXCLUDED.title_en, title_hu = EXCLUDED.title_hu`,
+                [id, title.en, title.hu],
+            );
+        },
+        /** Returns 'ok', 'missing' or 'not_empty' (an album with photos cannot be deleted). */
+        async deleteGalleryAlbum(id) {
+            const found = await query('SELECT 1 FROM gallery_albums WHERE id = $1', [id]);
+            if (!found.rows.length) return 'missing';
+            const { rows } = await query('SELECT COUNT(*) AS n FROM gallery_photos WHERE album_id = $1', [id]);
+            if (Number(rows[0].n) > 0) return 'not_empty';
+            await query('DELETE FROM gallery_albums WHERE id = $1', [id]);
+            return 'ok';
+        },
+        async listGalleryPhotos() {
+            const { rows } = await query(`SELECT ${GALLERY_COLUMNS} FROM gallery_photos ORDER BY position, id DESC`);
+            return rows.map(galleryRow);
+        },
+        async getGalleryPhoto(id) {
+            const { rows } = await query(`SELECT ${GALLERY_COLUMNS} FROM gallery_photos WHERE id = $1`, [id]);
+            return galleryRow(rows[0]) ?? null;
+        },
+        async getGalleryPhotoBySlug(slug) {
+            const { rows } = await query(`SELECT ${GALLERY_COLUMNS} FROM gallery_photos WHERE slug = $1`, [slug]);
+            return galleryRow(rows[0]) ?? null;
+        },
+        async createGalleryPhoto(p) {
+            const { rows } = await query(
+                `INSERT INTO gallery_photos
+                    (created_at, slug, folder, ext, album_id, width, height, color, caption_en, caption_hu, featured, position, bytes)
+                 VALUES (now(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                    COALESCE($11::integer, (SELECT COALESCE(MIN(position), 1) - 1 FROM gallery_photos)), $12)
+                 RETURNING ${GALLERY_COLUMNS}`,
+                [p.slug, p.folder, p.ext, p.album, p.width, p.height, p.color, p.caption?.en ?? '', p.caption?.hu ?? '',
+                    p.featured ?? null, p.position ?? null, p.bytes],
+            );
+            const row = rows[0];
+            if (p.featured) await query('UPDATE gallery_photos SET featured = NULL WHERE featured = $1 AND id != $2', [p.featured, row.id]);
+            return galleryRow(row);
+        },
+        async updateGalleryPhoto(id, patch) {
+            const current = await this.getGalleryPhoto(id);
+            if (!current) return null;
+            const featured = 'featured' in patch ? patch.featured : current.featured;
+            await query(
+                'UPDATE gallery_photos SET album_id = $2, caption_en = $3, caption_hu = $4, featured = $5 WHERE id = $1',
+                [id, patch.album ?? current.album, patch.caption?.en ?? current.caption.en, patch.caption?.hu ?? current.caption.hu, featured],
+            );
+            if (featured) await query('UPDATE gallery_photos SET featured = NULL WHERE featured = $1 AND id != $2', [featured, id]);
+            return this.getGalleryPhoto(id);
+        },
+        async deleteGalleryPhoto(id) {
+            const { rows } = await query(`DELETE FROM gallery_photos WHERE id = $1 RETURNING ${GALLERY_COLUMNS}`, [id]);
+            return galleryRow(rows[0]) ?? null;
+        },
+        async galleryStats() {
+            const { rows } = await query('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM gallery_photos');
+            return { photos: Number(rows[0].photos), bytes: Number(rows[0].bytes) };
+        },
+
         async guestPhotoStats() {
             const { rows } = await query('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM guest_photos');
             return { photos: Number(rows[0].photos), bytes: Number(rows[0].bytes) };

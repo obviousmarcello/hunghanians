@@ -55,7 +55,7 @@ if (process.env.TEST_MYSQL_URL) {
             const { default: mysql } = await import('mysql2/promise');
             const { host, port, user, password, database } = mysqlConfig;
             const conn = await mysql.createConnection({ host, port, user, password, database });
-            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, schema_migrations');
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, gallery_albums, gallery_photos, schema_migrations');
             await conn.end();
             return openStorage(mysqlConfig);
         },
@@ -71,7 +71,7 @@ if (process.env.TEST_POSTGRES_URL) {
             const { host, port, user, password, database } = pgConfig;
             const conn = new pg.Client({ host, port, user, password, database });
             await conn.connect();
-            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, schema_migrations');
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, gallery_albums, gallery_photos, schema_migrations');
             await conn.end();
             return openStorage(pgConfig);
         },
@@ -101,7 +101,10 @@ describe(`API (${backendName})`, () => {
         const mailer = { enabled: true, send: async (mail) => sentMail.push(mail) };
         const logger = { info() {}, error() {} };
         const photos = config.photosEnabled ? createDiskPhotoStore({ dir: photoDir }) : null;
-        const app = createApp({ config, db, event, mailer, logger, now: () => clock, photos });
+        const gallery = config.photosEnabled
+            ? createDiskPhotoStore({ dir: path.join(photoDir, 'gallery'), urlPrefix: '/api/gallery/files' })
+            : null;
+        const app = createApp({ config, db, event, mailer, logger, now: () => clock, photos, gallery });
 
         await new Promise((resolve) => {
             server = app.listen(0, '127.0.0.1', resolve);
@@ -520,6 +523,122 @@ describe(`API (${backendName})`, () => {
             assert.equal(sum.eventId, 'get-together-2027');
             assert.equal(sum.expected.people, 1);
             assert.equal((await request('/api/admin/summary?event=unknown', { token: ADMIN_TOKEN })).status, 404);
+        });
+    });
+
+    describe('gallery managed from the admin page', () => {
+        const admin = (path, options = {}) => request(`/api/admin/gallery${path}`, { token: ADMIN_TOKEN, ...options });
+        const jpegBase64 = async (size) =>
+            (await sharp({ create: { width: size, height: Math.round(size * 0.66), channels: 3, background: '#0a5c36' } }).jpeg().toBuffer()).toString('base64');
+        const newPhoto = async (overrides = {}) => ({
+            album: 'summer',
+            caption: { en: 'Dance circle', hu: 'Tánc' },
+            color: '#0a5c36',
+            v480: await jpegBase64(480),
+            v960: await jpegBase64(960),
+            v1920: await jpegBase64(1920),
+            ...overrides,
+        });
+        const makeAlbum = (id = 'summer', en = 'Summer') =>
+            admin(`/albums/${id}`, { method: 'PUT', body: { title: { en, hu: `${en} HU` } } });
+
+        test('needs the admin token', async () => {
+            assert.equal((await request('/api/admin/gallery')).status, 401);
+            assert.equal((await request('/api/admin/gallery/import', { method: 'POST', body: {} })).status, 401);
+        });
+
+        test('albums can be created, listed and deleted when empty', async () => {
+            assert.equal((await makeAlbum('x')).status, 400); // too short an address
+            assert.equal((await makeAlbum('summer')).status, 200);
+            const list = await (await admin('')).json();
+            assert.deepEqual(list.albums.map((a) => [a.id, a.title.en, a.title.hu]), [['summer', 'Summer', 'Summer HU']]);
+            assert.equal((await admin('/albums/summer', { method: 'DELETE' })).status, 200);
+            assert.equal((await admin('/albums/summer', { method: 'DELETE' })).status, 404);
+        });
+
+        test('uploads a photo in three sizes and shows it on the public gallery', async () => {
+            await makeAlbum();
+            const res = await admin('/photos', { method: 'POST', body: await newPhoto() });
+            assert.equal(res.status, 201);
+            const photo = await res.json();
+            assert.equal(photo.album, 'summer');
+            assert.equal(photo.width, 1920);
+
+            const pub = await (await request('/api/gallery')).json();
+            assert.equal(pub.photos.length, 1);
+            assert.equal(pub.photos[0].caption.hu, 'Tánc');
+            assert.equal(pub.photos[0].featured, false);
+            assert.deepEqual(Object.keys(pub.photos[0].src), ['480', '960', '1920']);
+            assert.equal((await request(pub.photos[0].src[960])).status, 200);
+            assert.deepEqual(pub.albums.map((a) => a.id), ['summer']);
+            assert.equal((await (await admin('')).json()).stats.photos, 1);
+        });
+
+        test('refuses a photo for an unknown album or with a bad image', async () => {
+            await makeAlbum();
+            assert.equal((await admin('/photos', { method: 'POST', body: await newPhoto({ album: 'nope-nope' }) })).status, 400);
+            assert.equal((await admin('/photos', { method: 'POST', body: await newPhoto({ v480: Buffer.from('not an image').toString('base64') }) })).status, 400);
+            assert.equal((await admin('/photos', { method: 'POST', body: await newPhoto({ color: 'red' }) })).status, 400);
+            assert.equal((await (await request('/api/gallery')).json()).photos.length, 0);
+        });
+
+        test('edits captions, moves between albums and keeps featured positions unique', async () => {
+            await makeAlbum();
+            await makeAlbum('winter', 'Winter');
+            const a = await (await admin('/photos', { method: 'POST', body: await newPhoto() })).json();
+            const b = await (await admin('/photos', { method: 'POST', body: await newPhoto() })).json();
+            const patch = (photo, body) => admin(`/photos/${photo.dbId}`, { method: 'PATCH', body });
+
+            assert.equal((await patch(a, { featured: 2 })).status, 200);
+            assert.equal((await patch(b, { featured: 2 })).status, 200); // takes the place of a
+            const list = (await (await request('/api/gallery')).json()).photos;
+            assert.equal(list.filter((p) => p.featured === 2).length, 1);
+            assert.equal(list.find((p) => p.featured === 2).id, b.id);
+
+            assert.equal((await patch(a, { featured: 9 })).status, 400);
+            assert.equal((await patch(a, { album: 'nope-nope' })).status, 400);
+            const moved = await (await patch(a, { album: 'winter', caption: { en: 'New', hu: 'Új' } })).json();
+            assert.equal(moved.album, 'winter');
+            assert.equal(moved.caption.hu, 'Új');
+            assert.equal((await admin('/albums/winter', { method: 'DELETE' })).status, 409);
+            assert.equal((await patch({ dbId: 9999 }, { featured: null })).status, 404);
+        });
+
+        test('deleting a photo removes its files', async () => {
+            await makeAlbum();
+            const photo = await (await admin('/photos', { method: 'POST', body: await newPhoto() })).json();
+            const url = photo.src[480];
+            assert.equal((await request(url)).status, 200);
+            assert.equal((await admin(`/photos/${photo.dbId}`, { method: 'DELETE' })).status, 200);
+            assert.equal((await request(url)).status, 404);
+            assert.equal((await (await request('/api/gallery')).json()).photos.length, 0);
+        });
+
+        test('imports the photos that came with the website, a few at a time, and only once', async () => {
+            const manifest = JSON.parse(fs.readFileSync('assets/data/gallery.json', 'utf8'));
+            const status = await (await admin('/import')).json();
+            assert.equal(status.total, manifest.photos.length);
+            assert.equal(status.remaining, manifest.photos.length);
+
+            let remaining = status.remaining;
+            let calls = 0;
+            while (remaining > 0 && calls++ < 20) {
+                const res = await admin('/import', { method: 'POST', body: {} });
+                assert.equal(res.status, 200);
+                remaining = (await res.json()).remaining;
+            }
+            assert.equal(remaining, 0);
+            assert.ok(calls > 1, 'imports in several rounds');
+
+            const pub = await (await request('/api/gallery')).json();
+            assert.equal(pub.photos.length, manifest.photos.length);
+            assert.deepEqual(pub.photos.map((p) => p.id), manifest.photos.map((p) => p.id), 'same order as before');
+            assert.deepEqual(pub.albums.map((a) => a.id), manifest.albums.map((a) => a.id));
+            assert.equal((await request(pub.photos[0].src[1920])).status, 200);
+            assert.ok(pub.photos.every((p) => p.featured === false || (p.featured >= 1 && p.featured <= 5)));
+
+            assert.equal((await (await admin('/import', { method: 'POST', body: {} })).json()).imported, 0);
+            assert.equal((await (await request('/api/gallery')).json()).photos.length, manifest.photos.length);
         });
     });
 

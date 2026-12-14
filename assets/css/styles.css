@@ -1654,3 +1654,80 @@ dialog::backdrop {
     gap: var(--space-2xs);
     margin-top: var(--space-2xs);
 }
+
+/* ---------- Admin: gallery photos ---------- */
+
+.admin-gallery h3 {
+    margin-top: var(--space-m);
+    font-size: var(--step-1);
+}
+
+.admin-albums {
+    list-style: none;
+    display: grid;
+    gap: var(--space-2xs);
+    margin-top: var(--space-xs);
+}
+
+.admin-albums li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.admin-inline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    align-items: end;
+    gap: var(--space-s);
+    margin-top: var(--space-s);
+}
+
+.admin-gallery progress {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--space-xs);
+    accent-color: var(--green);
+}
+
+.admin-gallery-grid {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--space-m);
+    margin-top: var(--space-s);
+}
+
+.admin-photo--edit img {
+    height: 9rem;
+}
+
+.admin-mini {
+    display: block;
+    margin-top: var(--space-2xs);
+    font-size: var(--step--1);
+}
+
+.admin-mini span {
+    display: block;
+    font-weight: 700;
+}
+
+.admin-mini input,
+.admin-mini select {
+    width: 100%;
+    padding: 0.4em 0.5em;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font: inherit;
+}
+
+.admin-gallery select {
+    padding: 0.6em;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font: inherit;
+}

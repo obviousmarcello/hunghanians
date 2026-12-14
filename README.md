@@ -91,6 +91,20 @@ photos of the same event (the event id is the album id).
 * **Privacy page:** `privacy.html` (English and Hungarian) explains what is stored. Check it still
   matches what you do.
 
+## Gallery photos on the admin page
+
+The website's own photos (gallery page and home page) are managed on `/admin.html` under **Gallery photos**:
+add photos to an album (the browser makes the three sizes and drops camera data), edit captions in English and
+Hungarian, move a photo to another album, pick the five photos for the home page, and delete. Files are in the
+Supabase Storage bucket `gallery`; the list is in the tables `gallery_albums` and `gallery_photos` and is served
+at `/api/gallery` (cached for about 30 seconds). New photos appear first in their album.
+
+**Moving the photos that came with the website:** until you have done this once, the site keeps showing the
+old `assets/data/gallery.json`. Sign in to the admin page and press **Copy them into the photo storage** in the
+Gallery photos panel. Once the photos show up in the panel, the site uses the storage instead.
+
+(The **Adding photos** section below describes the older way, with the GitHub folder; it is replaced by the admin page.)
+
 ## Adding photos
 
 The easiest way, from a phone or a computer, needs no software:

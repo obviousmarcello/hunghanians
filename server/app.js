@@ -4,6 +4,7 @@ import { ROOT_DIR } from './config.js';
 import { cors, INDEX_CSP, securityHeaders } from './middleware.js';
 import { createEventSource } from './event.js';
 import { createPhotoStore } from './photostore.js';
+import { galleryRoutes } from './routes/gallery.js';
 import { photoRoutes } from './routes/photos.js';
 import { adminRoutes } from './routes/admin.js';
 import { publicRoutes } from './routes/public.js';
@@ -12,7 +13,7 @@ import { publicRoutes } from './routes/public.js';
  * Builds the Express app. Dependencies are injected so tests can use an
  * in-memory database, a fake mailer and a fixed clock.
  */
-export function createApp({ config, db, event, mailer, logger = console, now, photos }) {
+export function createApp({ config, db, event, mailer, logger = console, now, photos, gallery }) {
     const app = express();
     app.disable('x-powered-by');
     app.set('trust proxy', config.trustProxy);
@@ -23,13 +24,17 @@ export function createApp({ config, db, event, mailer, logger = console, now, ph
     api.use(cors(config.corsOrigins));
     // Guest photos bring their own (larger) body parser, so they are mounted before the small global one.
     photos ??= config.photosEnabled ? createPhotoStore(config) : null;
+    gallery ??= config.photosEnabled ? createPhotoStore(config, { purpose: 'gallery' }) : null;
+    api.use('/gallery', galleryRoutes({ db, gallery }));
     api.use('/photos', photoRoutes({ db, photos, fallbackEvent: event, config, logger }));
-    api.use(express.json({ limit: '20kb' }));
+    // Admin gallery uploads carry photos, so that part has its own, larger body limit (see routes/admin.js).
+    const smallJson = express.json({ limit: '20kb' });
+    api.use((req, res, next) => (req.path.startsWith('/admin/gallery') ? next() : smallJson(req, res, next)));
     api.use(express.urlencoded({ extended: false, limit: '20kb' }));
     // `event` is the built-in event; the one saved on the admin page takes precedence.
     const getEvent = createEventSource({ db, fallback: event });
     api.use(publicRoutes({ db, getEvent, mailer, config, logger, now }));
-    api.use('/admin', adminRoutes({ db, getEvent, fallbackEvent: event, config, photos, logger }));
+    api.use('/admin', adminRoutes({ db, getEvent, fallbackEvent: event, config, photos, gallery, logger }));
     api.use((req, res) => res.status(404).json({ error: 'Not found' }));
     app.use('/api', api);
 

@@ -13,8 +13,10 @@ import path from 'node:path';
  * Otherwise files go to a folder on disk (local development and tests).
  */
 
-/** Keys look like `get-together-2026/ab12cd34.jpg`; anything else is refused. */
-const KEY = /^[a-z0-9][a-z0-9-]{2,59}\/[a-z0-9]{8,40}(?:-t)?\.jpg$/;
+/** Keys look like `get-together-2026/ab12cd34-t.jpg` or `.../b46445a42900-960.webp`; anything else is refused. */
+const KEY = /^[a-z0-9][a-z0-9-]{2,59}\/[a-z0-9]{8,40}(?:-t|-480|-960|-1920)?\.(?:jpg|webp)$/;
+
+export const contentTypeOf = (key) => (key.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
 
 function checkKey(key) {
     if (!KEY.test(key)) throw new Error('Invalid photo key.');
@@ -38,6 +40,9 @@ export function createDiskPhotoStore({ dir, urlPrefix = '/api/photos/files' }) {
         async read(key) {
             return fs.readFile(resolve(key));
         },
+        async exists(key) {
+            return fs.access(resolve(key)).then(() => true, () => false);
+        },
         async usage() {
             return null;
         },
@@ -50,10 +55,10 @@ export function createSupabasePhotoStore({ url, serviceKey, bucket = 'event-phot
     const encode = (key) => checkKey(key).split('/').map(encodeURIComponent).join('/');
     return {
         kind: 'supabase',
-        async put(key, buffer, contentType = 'image/jpeg') {
+        async put(key, buffer, contentType = contentTypeOf(key)) {
             const response = await fetchImpl(`${base}/storage/v1/object/${bucket}/${encode(key)}`, {
                 method: 'POST',
-                headers: { ...headers, 'Content-Type': contentType, 'Cache-Control': 'max-age=31536000', 'x-upsert': 'false' },
+                headers: { ...headers, 'Content-Type': contentType, 'Cache-Control': 'max-age=31536000', 'x-upsert': 'true' },
                 body: buffer,
             });
             if (!response.ok) throw new Error(`Photo storage refused the upload (${response.status}).`);
@@ -75,9 +80,22 @@ export function createSupabasePhotoStore({ url, serviceKey, bucket = 'event-phot
     };
 }
 
-export function createPhotoStore(config, { fetchImpl } = {}) {
+/**
+ * `purpose` is 'guest' (photos uploaded by visitors) or 'gallery' (the website's own photos).
+ * They use separate buckets and folders so they never mix.
+ */
+export function createPhotoStore(config, { fetchImpl, purpose = 'guest' } = {}) {
+    const gallery = purpose === 'gallery';
     if (config.supabaseUrl && config.supabaseServiceKey) {
-        return createSupabasePhotoStore({ url: config.supabaseUrl, serviceKey: config.supabaseServiceKey, fetchImpl });
+        return createSupabasePhotoStore({
+            url: config.supabaseUrl,
+            serviceKey: config.supabaseServiceKey,
+            bucket: gallery ? config.galleryBucket : 'event-photos',
+            fetchImpl,
+        });
     }
-    return createDiskPhotoStore({ dir: config.photoDir });
+    return createDiskPhotoStore({
+        dir: gallery ? config.galleryDir : config.photoDir,
+        urlPrefix: gallery ? '/api/gallery/files' : '/api/photos/files',
+    });
 }
