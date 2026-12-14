@@ -58,7 +58,7 @@ export const INDEX_CSP = [
     "script-src 'self'",
     "style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
     "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com",
-    "img-src 'self' data:",
+    "img-src 'self' data: https://*.supabase.co",
     'frame-src https://www.google.com',
     "connect-src 'self' https://formspree.io",
     "form-action 'self' https://formspree.io",

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { validateEventInput } from '../event.js';
 import { requireAdmin } from '../middleware.js';
+import { publicPhoto } from './photos.js';
 
 const STATUSES = new Set(['pending', 'paid', 'cancelled']);
 
@@ -41,7 +42,7 @@ function parseId(req, res) {
  *   curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
  *        -d '{"status":"paid"}' https://hunghanians.hu/api/admin/registrations/12
  */
-export function adminRoutes({ db, getEvent, fallbackEvent, config }) {
+export function adminRoutes({ db, getEvent, fallbackEvent, config, photos = null, logger = console }) {
     const router = Router();
     router.use(requireAdmin(config.adminToken));
     router.use((req, res, next) => {
@@ -137,6 +138,41 @@ export function adminRoutes({ db, getEvent, fallbackEvent, config }) {
             return res.status(400).json({ error: 'handled must be true or false' });
         }
         if (!(await db.setMessageHandled(id, req.body.handled))) return res.status(404).json({ error: 'Not found' });
+        res.json({ ok: true });
+    });
+
+    // ---- Guest photos ----
+    const needPhotos = (req, res, next) =>
+        photos ? next() : res.status(503).json({ error: 'Photo storage is not set up.' });
+
+    // All photos, hidden ones included, so reported photos can be reviewed.
+    router.get('/photos', needPhotos, async (req, res) => {
+        const eventId = typeof req.query.event === 'string' && req.query.event ? req.query.event : null;
+        const rows = await db.listGuestPhotos({ eventId, limit: 1000 });
+        res.json({
+            stats: await db.guestPhotoStats(),
+            photos: rows.map((row) => ({ ...publicPhoto(row, photos), status: row.status, reports: row.reports })),
+        });
+    });
+
+    router.patch('/photos/:id', needPhotos, async (req, res) => {
+        const id = parseId(req, res);
+        if (id === null) return;
+        const status = req.body?.status;
+        if (status !== 'visible' && status !== 'hidden') {
+            return res.status(400).json({ error: 'status must be visible or hidden' });
+        }
+        if (!(await db.setGuestPhotoStatus(id, status))) return res.status(404).json({ error: 'Not found' });
+        res.json({ ok: true });
+    });
+
+    router.delete('/photos/:id', needPhotos, async (req, res) => {
+        const id = parseId(req, res);
+        if (id === null) return;
+        const photo = await db.deleteGuestPhoto(id);
+        if (!photo) return res.status(404).json({ error: 'Not found' });
+        // The row is gone either way; a file that could not be removed is only logged.
+        await photos.remove([photo.path, photo.thumbPath]).catch((err) => logger.error('Could not delete a photo file:', err.message));
         res.json({ ok: true });
     });
 

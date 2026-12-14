@@ -6,6 +6,12 @@ import { databaseConfig } from '../server/config.js';
 import { openStorage } from '../server/storage/index.js';
 import { calculateFee } from '../server/event.js';
 import { toCsv } from '../server/routes/admin.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+import { cleanJpeg } from '../server/jpeg.js';
+import { createDiskPhotoStore } from '../server/photostore.js';
 
 const ADMIN_TOKEN = 'test-admin-token-1234567890';
 
@@ -49,7 +55,7 @@ if (process.env.TEST_MYSQL_URL) {
             const { default: mysql } = await import('mysql2/promise');
             const { host, port, user, password, database } = mysqlConfig;
             const conn = await mysql.createConnection({ host, port, user, password, database });
-            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, schema_migrations');
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, schema_migrations');
             await conn.end();
             return openStorage(mysqlConfig);
         },
@@ -65,7 +71,7 @@ if (process.env.TEST_POSTGRES_URL) {
             const { host, port, user, password, database } = pgConfig;
             const conn = new pg.Client({ host, port, user, password, database });
             await conn.connect();
-            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, schema_migrations');
+            await conn.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, schema_migrations');
             await conn.end();
             return openStorage(pgConfig);
         },
@@ -81,9 +87,12 @@ describe(`API (${backendName})`, () => {
     let sentMail;
     let clock;
 
+    let photoDir;
     async function startServer(eventOverrides = {}, envOverrides = {}) {
         if (server) await new Promise((r) => server.close(r));
         await db?.close();
+        if (photoDir) fs.rmSync(photoDir, { recursive: true, force: true });
+        photoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-photos-'));
 
         event = { ...baseEvent(), ...eventOverrides };
         db = await openDb();
@@ -91,7 +100,8 @@ describe(`API (${backendName})`, () => {
         const config = loadConfig({ ADMIN_TOKEN, RATE_LIMIT_MAX: '100', ...envOverrides });
         const mailer = { enabled: true, send: async (mail) => sentMail.push(mail) };
         const logger = { info() {}, error() {} };
-        const app = createApp({ config, db, event, mailer, logger, now: () => clock });
+        const photos = config.photosEnabled ? createDiskPhotoStore({ dir: photoDir }) : null;
+        const app = createApp({ config, db, event, mailer, logger, now: () => clock, photos });
 
         await new Promise((resolve) => {
             server = app.listen(0, '127.0.0.1', resolve);
@@ -125,6 +135,7 @@ describe(`API (${backendName})`, () => {
     after(async () => {
         await new Promise((r) => server.close(r));
         await db.close();
+        fs.rmSync(photoDir, { recursive: true, force: true });
         server = undefined;
         db = undefined;
     });
@@ -511,6 +522,111 @@ describe(`API (${backendName})`, () => {
             assert.equal((await request('/api/admin/summary?event=unknown', { token: ADMIN_TOKEN })).status, 404);
         });
     });
+
+    describe('guest photos', () => {
+        /** A real JPEG, with a fake EXIF block (as phones write, GPS included) inserted after the start marker. */
+        async function jpeg({ width = 800, height = 600, withExif = false } = {}) {
+            const plain = await sharp({ create: { width, height, channels: 3, background: '#c8102e' } }).jpeg().toBuffer();
+            if (!withExif) return plain;
+            const payload = Buffer.concat([Buffer.from('Exif\0\0'), Buffer.from('GPS-LATITUDE-47.5 GPS-LONGITUDE-19.0')]);
+            const segment = Buffer.alloc(4 + payload.length);
+            segment.writeUInt16BE(0xffe1, 0);
+            segment.writeUInt16BE(payload.length + 2, 2);
+            payload.copy(segment, 4);
+            return Buffer.concat([plain.subarray(0, 2), segment, plain.subarray(2)]);
+        }
+        const b64 = (buf) => buf.toString('base64');
+        const upload = async (overrides = {}) =>
+            request('/api/photos', {
+                method: 'POST',
+                body: {
+                    eventId: 'test-event',
+                    consent: true,
+                    full: b64(await jpeg({ withExif: true })),
+                    thumb: b64(await jpeg({ width: 200, height: 150 })),
+                    ...overrides,
+                },
+            });
+
+        test('stores a photo, removes the location data and lists it', async () => {
+            const res = await upload();
+            assert.equal(res.status, 201);
+            const { photo } = await res.json();
+            assert.equal(photo.eventId, 'test-event');
+            assert.equal(photo.width, 800);
+            assert.equal(photo.height, 600);
+
+            const file = Buffer.from(await (await request(photo.url)).arrayBuffer());
+            assert.ok(!file.includes('GPS-LATITUDE'), 'the location must not be stored');
+            assert.deepEqual([...file.subarray(0, 2)], [0xff, 0xd8]);
+            assert.equal((await sharp(file).metadata()).width, 800);
+
+            const list = await (await request('/api/photos?event=test-event')).json();
+            assert.equal(list.photos.length, 1);
+            assert.equal((await (await request('/api/photos?event=other-event')).json()).photos.length, 0);
+        });
+
+        test('needs consent, a known event and a real JPEG', async () => {
+            assert.equal((await upload({ consent: false })).status, 400);
+            assert.equal((await upload({ eventId: 'no-such-event' })).status, 404);
+            assert.equal((await upload({ full: b64(Buffer.from('not an image at all')) })).status, 400);
+            assert.equal((await upload({ full: 'not base64!' })).status, 400);
+            assert.equal((await upload({ full: b64(Buffer.alloc(3_000_000, 1)) })).status, 400);
+            assert.equal((await (await request('/api/photos')).json()).photos.length, 0);
+        });
+
+        test('a filled-in hidden field is ignored without storing anything', async () => {
+            const res = await upload({ website: 'http://spam.example' });
+            assert.equal(res.status, 201);
+            assert.equal((await (await request('/api/photos')).json()).photos.length, 0);
+        });
+
+        test('one report hides a photo until the organizer restores it', async () => {
+            const { photo } = await (await upload()).json();
+            assert.equal((await request(`/api/photos/${photo.id}/report`, { method: 'POST' })).status, 200);
+            assert.equal((await (await request('/api/photos')).json()).photos.length, 0);
+
+            const admin = await (await request('/api/admin/photos', { token: ADMIN_TOKEN })).json();
+            assert.equal(admin.photos[0].status, 'hidden');
+            assert.equal(admin.photos[0].reports, 1);
+            assert.equal(admin.stats.photos, 1);
+
+            const patch = (status) =>
+                request(`/api/admin/photos/${photo.id}`, { method: 'PATCH', body: { status }, token: ADMIN_TOKEN });
+            assert.equal((await patch('visible')).status, 200);
+            assert.equal((await (await request('/api/photos')).json()).photos.length, 1);
+            assert.equal((await patch('nonsense')).status, 400);
+            assert.equal((await request('/api/photos/9999/report', { method: 'POST' })).status, 404);
+        });
+
+        test('the organizer can delete a photo and its files', async () => {
+            const { photo } = await (await upload()).json();
+            assert.equal((await request(photo.url)).status, 200);
+            const del = (id, token) => request(`/api/admin/photos/${id}`, { method: 'DELETE', token });
+            assert.equal((await del(photo.id)).status, 401);
+            assert.equal((await del(photo.id, ADMIN_TOKEN)).status, 200);
+            assert.equal((await request(photo.url)).status, 404);
+            assert.equal((await request(photo.thumbUrl)).status, 404);
+            assert.equal((await del(photo.id, ADMIN_TOKEN)).status, 404);
+        });
+
+        test('the admin photo list needs the token', async () => {
+            assert.equal((await request('/api/admin/photos')).status, 401);
+        });
+
+        test('uploads are limited per visitor', async () => {
+            await startServer({}, { PHOTO_UPLOADS_PER_HOUR: '2' });
+            assert.equal((await upload()).status, 201);
+            assert.equal((await upload()).status, 201);
+            assert.equal((await upload()).status, 429);
+        });
+
+        test('photos are switched off where there is no storage', async () => {
+            await startServer({}, { VERCEL: '1' });
+            assert.equal((await upload()).status, 503);
+            assert.equal((await request('/api/photos')).status, 503);
+        });
+    });
 });
 }
 
@@ -563,5 +679,25 @@ describe('helpers', () => {
     test('toCsv escapes quotes, commas and newlines', () => {
         const csv = toCsv([{ a: 'x,y', b: 'say "hi"\nthere' }], ['a', 'b']);
         assert.equal(csv, '﻿a,b\r\n"x,y","say ""hi""\nthere"\r\n');
+    });
+});
+
+describe('cleanJpeg', () => {
+    test('rejects things that are not JPEG images', () => {
+        assert.throws(() => cleanJpeg(Buffer.from('hello world, not an image')), /Not a JPEG/);
+        assert.throws(() => cleanJpeg(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00])), /Damaged/);
+    });
+
+    test('keeps a plain JPEG decodable and reports its size', async () => {
+        const plain = await sharp({ create: { width: 64, height: 32, channels: 3, background: '#0a5c36' } }).jpeg().toBuffer();
+        const { buffer, width, height } = cleanJpeg(plain);
+        assert.equal(width, 64);
+        assert.equal(height, 32);
+        assert.equal((await sharp(buffer).metadata()).height, 32);
+    });
+
+    test('refuses pictures that are too large', async () => {
+        const big = await sharp({ create: { width: 500, height: 100, channels: 3, background: '#000' } }).jpeg().toBuffer();
+        assert.throws(() => cleanJpeg(big, { maxSide: 400 }), /too large/);
     });
 });

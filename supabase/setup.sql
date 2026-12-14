@@ -53,18 +53,43 @@ CREATE TABLE IF NOT EXISTS public.events (
 ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 INSERT INTO public.schema_migrations (version, applied_at) VALUES (2, now()) ON CONFLICT DO NOTHING;
 
+-- Photos that guests upload for an event (the files are in the Storage bucket `event-photos`).
+CREATE TABLE IF NOT EXISTS public.guest_photos (
+    id          SERIAL        PRIMARY KEY,
+    created_at  TIMESTAMPTZ   NOT NULL,
+    event_id    VARCHAR(100)  NOT NULL,
+    path        VARCHAR(200)  NOT NULL,
+    thumb_path  VARCHAR(200)  NOT NULL,
+    width       INTEGER       NOT NULL,
+    height      INTEGER       NOT NULL,
+    bytes       INTEGER       NOT NULL,
+    status      VARCHAR(10)   NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
+    reports     INTEGER       NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_guest_photos_event ON public.guest_photos (event_id, status);
+ALTER TABLE public.guest_photos ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.schema_migrations (version, applied_at) VALUES (3, now()) ON CONFLICT DO NOTHING;
+
+-- Public bucket: the photo files are served straight from Supabase's CDN. Only the server
+-- (with the service key) can add or delete files; visitors cannot list or write anything.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('event-photos', 'event-photos', true, 3000000, ARRAY['image/jpeg'])
+ON CONFLICT (id) DO NOTHING;
+
 -- Supabase's public API keys (anon, authenticated) must never see this data.
-REVOKE ALL ON public.messages, public.registrations, public.events, public.schema_migrations FROM anon, authenticated;
-REVOKE ALL ON SEQUENCE public.messages_id_seq, public.registrations_id_seq FROM anon, authenticated;
+REVOKE ALL ON public.messages, public.registrations, public.events, public.guest_photos, public.schema_migrations FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.messages_id_seq, public.registrations_id_seq, public.guest_photos_id_seq FROM anon, authenticated;
 
 -- The website connects as this role only (least privilege).
 CREATE ROLE hh_app LOGIN PASSWORD 'CHANGE-ME';
 GRANT USAGE ON SCHEMA public TO hh_app;
 GRANT SELECT, INSERT, UPDATE ON public.messages, public.registrations, public.events TO hh_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.guest_photos TO hh_app;
 GRANT SELECT ON public.schema_migrations TO hh_app;
-GRANT USAGE, SELECT ON SEQUENCE public.messages_id_seq, public.registrations_id_seq TO hh_app;
+GRANT USAGE, SELECT ON SEQUENCE public.messages_id_seq, public.registrations_id_seq, public.guest_photos_id_seq TO hh_app;
 
 CREATE POLICY hh_app_all ON public.messages FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_all ON public.registrations FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_all ON public.events FOR ALL TO hh_app USING (true) WITH CHECK (true);
+CREATE POLICY hh_app_all ON public.guest_photos FOR ALL TO hh_app USING (true) WITH CHECK (true);
 CREATE POLICY hh_app_read ON public.schema_migrations FOR SELECT TO hh_app USING (true);
