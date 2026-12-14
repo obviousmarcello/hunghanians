@@ -58,6 +58,23 @@ const MIGRATIONS = [
         )`,
         'ALTER TABLE events ENABLE ROW LEVEL SECURITY',
     ],
+    [
+        // Photos guests upload for an event. The files live in photo storage (server/photostore.js).
+        `CREATE TABLE IF NOT EXISTS guest_photos (
+            id          SERIAL        PRIMARY KEY,
+            created_at  TIMESTAMPTZ   NOT NULL,
+            event_id    VARCHAR(100)  NOT NULL,
+            path        VARCHAR(200)  NOT NULL,
+            thumb_path  VARCHAR(200)  NOT NULL,
+            width       INTEGER       NOT NULL,
+            height      INTEGER       NOT NULL,
+            bytes       INTEGER       NOT NULL,
+            status      VARCHAR(10)   NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
+            reports     INTEGER       NOT NULL DEFAULT 0
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_guest_photos_event ON guest_photos (event_id, status)',
+        'ALTER TABLE guest_photos ENABLE ROW LEVEL SECURITY',
+    ],
 ];
 
 const UNIQUE_VIOLATION = '23505';
@@ -67,6 +84,9 @@ const ISO = (column) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH2
 
 const REGISTRATION_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", event_id AS "eventId", name, email, phone,
     adults, children, infants, notes, lang, total_fee AS "totalFee", currency, status`;
+
+const PHOTO_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", event_id AS "eventId", path, thumb_path AS "thumbPath",
+    width, height, bytes, status, reports`;
 
 const MESSAGE_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", name, email, subject, message, lang, handled`;
 
@@ -244,6 +264,52 @@ export async function openPostgres({ host, port, user, password, database, ssl }
             if (!(await this.getEvent(id))) return false;
             await query('UPDATE events SET is_current = CASE WHEN id = $1 THEN 1 ELSE 0 END', [id]);
             return true;
+        },
+
+        async createGuestPhoto(p) {
+            const { rows } = await query(
+                `INSERT INTO guest_photos (created_at, event_id, path, thumb_path, width, height, bytes)
+                 VALUES (now(), $1, $2, $3, $4, $5, $6) RETURNING ${PHOTO_COLUMNS}`,
+                [p.eventId, p.path, p.thumbPath, p.width, p.height, p.bytes],
+            );
+            return rows[0];
+        },
+        async getGuestPhoto(id) {
+            const { rows } = await query(`SELECT ${PHOTO_COLUMNS} FROM guest_photos WHERE id = $1`, [id]);
+            return rows[0] ?? null;
+        },
+        async listGuestPhotos({ eventId = null, status = null, limit = 500 } = {}) {
+            const { rows } = await query(
+                `SELECT ${PHOTO_COLUMNS} FROM guest_photos
+                 WHERE ($1::text IS NULL OR event_id = $1::text) AND ($2::text IS NULL OR status = $2::text)
+                 ORDER BY id DESC LIMIT $3`,
+                [eventId, status, limit],
+            );
+            return rows;
+        },
+        /** One report hides the photo until the organizer looks at it. */
+        async reportGuestPhoto(id) {
+            const result = await query(
+                "UPDATE guest_photos SET reports = reports + 1, status = 'hidden' WHERE id = $1",
+                [id],
+            );
+            return result.rowCount > 0;
+        },
+        async setGuestPhotoStatus(id, status) {
+            const result = await query(
+                `UPDATE guest_photos SET status = $2::varchar,
+                    reports = CASE WHEN $2::varchar = 'visible' THEN 0 ELSE reports END WHERE id = $1`,
+                [id, status],
+            );
+            return result.rowCount > 0;
+        },
+        async deleteGuestPhoto(id) {
+            const { rows } = await query(`DELETE FROM guest_photos WHERE id = $1 RETURNING ${PHOTO_COLUMNS}`, [id]);
+            return rows[0] ?? null;
+        },
+        async guestPhotoStats() {
+            const { rows } = await query('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM guest_photos');
+            return { photos: Number(rows[0].photos), bytes: Number(rows[0].bytes) };
         },
 
         async headcount(eventId) {

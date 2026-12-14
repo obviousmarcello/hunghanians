@@ -50,12 +50,31 @@ const MIGRATIONS = [
             updated_at  DATETIME(3)  NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
+    [
+        // Photos guests upload for an event. The files live in photo storage (server/photostore.js).
+        `CREATE TABLE IF NOT EXISTS guest_photos (
+            id          INT UNSIGNED  NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            created_at  DATETIME(3)   NOT NULL,
+            event_id    VARCHAR(100)  NOT NULL,
+            path        VARCHAR(200)  NOT NULL,
+            thumb_path  VARCHAR(200)  NOT NULL,
+            width       INT           NOT NULL,
+            height      INT           NOT NULL,
+            bytes       INT           NOT NULL,
+            status      ENUM('visible', 'hidden') NOT NULL DEFAULT 'visible',
+            reports     INT           NOT NULL DEFAULT 0,
+            KEY idx_guest_photos_event (event_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
 ];
 
 const ER_DUP_ENTRY = 1062;
 
 const REGISTRATION_COLUMNS = `id, created_at AS createdAt, event_id AS eventId, name, email, phone,
     adults, children, infants, notes, lang, total_fee AS totalFee, currency, status`;
+
+const PHOTO_COLUMNS = `id, created_at AS createdAt, event_id AS eventId, path, thumb_path AS thumbPath,
+    width, height, bytes, status, reports`;
 
 const MESSAGE_COLUMNS = `id, created_at AS createdAt, name, email, subject, message, lang, handled`;
 
@@ -231,6 +250,50 @@ export async function openMysql({ host, port, user, password, database, ssl }) {
             if (!(await this.getEvent(id))) return false;
             await query('UPDATE events SET is_current = CASE WHEN id = ? THEN 1 ELSE 0 END', [id]);
             return true;
+        },
+
+        async createGuestPhoto(p) {
+            const result = await query(
+                `INSERT INTO guest_photos (created_at, event_id, path, thumb_path, width, height, bytes)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [toSqlDate(new Date()), p.eventId, p.path, p.thumbPath, p.width, p.height, p.bytes],
+            );
+            return this.getGuestPhoto(result.insertId);
+        },
+        async getGuestPhoto(id) {
+            const rows = await query(`SELECT ${PHOTO_COLUMNS} FROM guest_photos WHERE id = ?`, [id]);
+            return rows[0] ? mapRow(rows[0]) : null;
+        },
+        async listGuestPhotos({ eventId = null, status = null, limit = 500 } = {}) {
+            const rows = await query(
+                `SELECT ${PHOTO_COLUMNS} FROM guest_photos
+                 WHERE (? IS NULL OR event_id = ?) AND (? IS NULL OR status = ?)
+                 ORDER BY id DESC LIMIT ${Number(limit)}`,
+                [eventId, eventId, status, status],
+            );
+            return rows.map(mapRow);
+        },
+        /** One report hides the photo until the organizer looks at it. */
+        async reportGuestPhoto(id) {
+            const result = await query("UPDATE guest_photos SET reports = reports + 1, status = 'hidden' WHERE id = ?", [id]);
+            return result.affectedRows > 0;
+        },
+        async setGuestPhotoStatus(id, status) {
+            const result = await query(
+                "UPDATE guest_photos SET status = ?, reports = CASE WHEN ? = 'visible' THEN 0 ELSE reports END WHERE id = ?",
+                [status, status, id],
+            );
+            return result.affectedRows > 0;
+        },
+        async deleteGuestPhoto(id) {
+            const photo = await this.getGuestPhoto(id);
+            if (!photo) return null;
+            await query('DELETE FROM guest_photos WHERE id = ?', [id]);
+            return photo;
+        },
+        async guestPhotoStats() {
+            const rows = await query('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM guest_photos');
+            return { photos: Number(rows[0].photos), bytes: Number(rows[0].bytes) };
         },
 
         async headcount(eventId) {

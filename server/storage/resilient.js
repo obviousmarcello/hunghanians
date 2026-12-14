@@ -31,6 +31,13 @@ const METHODS = [
     'getCurrentEvent',
     'saveEvent',
     'setCurrentEvent',
+    'createGuestPhoto',
+    'getGuestPhoto',
+    'listGuestPhotos',
+    'reportGuestPhoto',
+    'setGuestPhotoStatus',
+    'deleteGuestPhoto',
+    'guestPhotoStats',
 ];
 
 const DEFAULT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000];

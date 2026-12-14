@@ -212,6 +212,7 @@
         clearFieldErrors();
         renderList();
         loadSummary();
+        loadPhotos();
     }
 
     function select(id) {
@@ -313,6 +314,63 @@
             box.hidden = false;
         } catch {
             /* the summary is a convenience; ignore failures */
+        }
+    }
+
+    /* ----------------------------------------------------- guest photos */
+
+    async function loadPhotos() {
+        const panel = $('photosPanel');
+        panel.hidden = true;
+        if (!selectedId) return;
+        const id = selectedId;
+        try {
+            const { stats, photos } = await api(`/photos?event=${encodeURIComponent(id)}`);
+            if (id !== selectedId) return; // the selection changed while loading
+            const mb = (stats.bytes / 1_000_000).toFixed(1);
+            $('photoStats').textContent = `${photos.length} photo${photos.length === 1 ? '' : 's'} for this event. All events together: ${stats.photos} photos, ${mb} MB used (the free Supabase plan has 1000 MB).`;
+            // Hidden (reported) photos first: those are the ones that need a decision.
+            const ordered = [...photos].sort((a, b) => Number(b.status === 'hidden') - Number(a.status === 'hidden'));
+            $('photoGrid').replaceChildren(...ordered.map(photoCard));
+            panel.hidden = false;
+        } catch (err) {
+            if (err.unauthorized) return signOut();
+            // 503 means photo storage is not set up; the panel simply stays hidden.
+        }
+    }
+
+    function photoCard(photo) {
+        const item = document.createElement('li');
+        item.className = `admin-photo${photo.status === 'hidden' ? ' is-hidden' : ''}`;
+        const link = Object.assign(document.createElement('a'), { href: photo.url, target: '_blank', rel: 'noopener' });
+        const img = Object.assign(document.createElement('img'), { src: photo.thumbUrl, alt: '', loading: 'lazy', width: photo.width, height: photo.height });
+        link.append(img);
+        const label = document.createElement('p');
+        label.textContent = photo.status === 'hidden' ? `Hidden${photo.reports ? `, reported ${photo.reports}×` : ''}` : 'Visible';
+        const toggle = Object.assign(document.createElement('button'), {
+            type: 'button',
+            className: 'btn btn--small btn--outline',
+            textContent: photo.status === 'hidden' ? 'Show' : 'Hide',
+        });
+        toggle.addEventListener('click', () => photoAction(`/photos/${photo.id}`, { method: 'PATCH', body: { status: photo.status === 'hidden' ? 'visible' : 'hidden' } }));
+        const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small btn--outline', textContent: 'Delete' });
+        remove.addEventListener('click', () => {
+            if (confirm('Delete this photo for good?')) photoAction(`/photos/${photo.id}`, { method: 'DELETE' });
+        });
+        const actions = document.createElement('div');
+        actions.className = 'admin-photo-actions';
+        actions.append(toggle, remove);
+        item.append(link, label, actions);
+        return item;
+    }
+
+    async function photoAction(path, options) {
+        try {
+            await api(path, options);
+            await loadPhotos();
+        } catch (err) {
+            if (err.unauthorized) return signOut();
+            say(err.message, { error: true });
         }
     }
 

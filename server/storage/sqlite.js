@@ -50,6 +50,22 @@ const MIGRATIONS = [
         is_current  INTEGER NOT NULL DEFAULT 0,
         updated_at  TEXT    NOT NULL
     );`,
+
+    // Photos guests upload for an event. The files live in photo storage (server/photostore.js).
+    `CREATE TABLE guest_photos (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        event_id    TEXT    NOT NULL,
+        path        TEXT    NOT NULL,
+        thumb_path  TEXT    NOT NULL,
+        width       INTEGER NOT NULL,
+        height      INTEGER NOT NULL,
+        bytes       INTEGER NOT NULL,
+        status      TEXT    NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
+        reports     INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX idx_guest_photos_event ON guest_photos (event_id, status);`,
 ];
 
 function migrate(db) {
@@ -71,6 +87,9 @@ const REGISTRATION_COLUMNS = `id, created_at AS createdAt, event_id AS eventId, 
     adults, children, infants, notes, lang, total_fee AS totalFee, currency, status`;
 
 const MESSAGE_COLUMNS = `id, created_at AS createdAt, name, email, subject, message, lang, handled`;
+
+const PHOTO_COLUMNS = `id, created_at AS createdAt, event_id AS eventId, path, thumb_path AS thumbPath,
+    width, height, bytes, status, reports`;
 
 const eventRow = (row) => ({
     id: row.id,
@@ -129,6 +148,23 @@ export function openSqlite(file) {
         ),
         makeCurrent: db.prepare('UPDATE events SET is_current = CASE WHEN id = ? THEN 1 ELSE 0 END'),
         countCurrent: db.prepare('SELECT COUNT(*) AS n FROM events WHERE is_current = 1'),
+
+        insertPhoto: db.prepare(
+            `INSERT INTO guest_photos (event_id, path, thumb_path, width, height, bytes)
+             VALUES (:eventId, :path, :thumbPath, :width, :height, :bytes)`,
+        ),
+        getPhoto: db.prepare(`SELECT ${PHOTO_COLUMNS} FROM guest_photos WHERE id = ?`),
+        listPhotos: db.prepare(
+            `SELECT ${PHOTO_COLUMNS} FROM guest_photos
+             WHERE (:eventId IS NULL OR event_id = :eventId) AND (:status IS NULL OR status = :status)
+             ORDER BY id DESC LIMIT :limit`,
+        ),
+        reportPhoto: db.prepare(`UPDATE guest_photos SET reports = reports + 1, status = 'hidden' WHERE id = ?`),
+        setPhotoStatus: db.prepare(
+            `UPDATE guest_photos SET status = :status, reports = CASE WHEN :status = 'visible' THEN 0 ELSE reports END WHERE id = :id`,
+        ),
+        deletePhoto: db.prepare('DELETE FROM guest_photos WHERE id = ?'),
+        photoStats: db.prepare('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes FROM guest_photos'),
     };
 
     // Same async interface as the MySQL store, so routes don't care which one is used.
@@ -197,6 +233,34 @@ export function openSqlite(file) {
             if (!stmts.getEvent.get(id)) return false;
             stmts.makeCurrent.run(id);
             return true;
+        },
+
+        async createGuestPhoto(photo) {
+            const { lastInsertRowid } = stmts.insertPhoto.run(photo);
+            return stmts.getPhoto.get(Number(lastInsertRowid));
+        },
+        async getGuestPhoto(id) {
+            return stmts.getPhoto.get(id) ?? null;
+        },
+        async listGuestPhotos({ eventId = null, status = null, limit = 500 } = {}) {
+            return stmts.listPhotos.all({ eventId, status, limit });
+        },
+        /** One report hides the photo until the organizer looks at it. */
+        async reportGuestPhoto(id) {
+            return stmts.reportPhoto.run(id).changes > 0;
+        },
+        async setGuestPhotoStatus(id, status) {
+            return stmts.setPhotoStatus.run({ id, status }).changes > 0;
+        },
+        async deleteGuestPhoto(id) {
+            const photo = stmts.getPhoto.get(id);
+            if (!photo) return null;
+            stmts.deletePhoto.run(id);
+            return photo;
+        },
+        async guestPhotoStats() {
+            const { photos, bytes } = stmts.photoStats.get();
+            return { photos: Number(photos), bytes: Number(bytes) };
         },
     };
 }

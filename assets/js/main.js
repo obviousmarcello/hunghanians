@@ -34,6 +34,19 @@
             photoCount: (n) => (n === 1 ? '1 photo' : `${n} photos`),
             galleryEmpty: 'No photos here yet.',
             galleryError: 'Sorry, the gallery could not be loaded. Please try again later.',
+            guestPhoto: 'Guest photo',
+            reported: 'Thank you. The photo is hidden until we have looked at it.',
+            reportFailed: 'Sorry, the report could not be sent. Please try again.',
+            pickedFiles: (n) => (n === 1 ? '1 photo chosen' : `${n} photos chosen`),
+            tooManyFiles: (n) => `Only the first ${n} photos will be uploaded. You can add more afterwards.`,
+            needPhotos: 'Please choose at least one photo.',
+            needConsent: 'Please confirm that you took the photos and that the people in them are fine with it.',
+            uploading: (i, n) => `Uploading photo ${i} of ${n}...`,
+            uploadDone: (n) => (n === 1 ? 'Done! Your photo is on the website.' : `Done! ${n} photos are on the website.`),
+            uploadPartial: (ok, failed) => `${ok} uploaded, ${failed} could not be uploaded (they may not be photos this browser can read, e.g. some iPhone formats).`,
+            uploadFailed: 'Sorry, the upload did not work. Please try again.',
+            uploadLimit: 'Too many uploads from this connection. Please try again later.',
+            uploadUnavailable: 'Photo uploads are not available right now. Please try again later.',
         },
         hu: {
             sending: 'Küldés...',
@@ -55,6 +68,19 @@
             photoCount: (n) => `${n} fotó`,
             galleryEmpty: 'Itt még nincsenek fotók.',
             galleryError: 'Sajnos a galériát nem sikerült betölteni. Kérjük, próbáld újra később.',
+            guestPhoto: 'Vendég fotója',
+            reported: 'Köszönjük. A fotó addig rejtve marad, amíg meg nem nézzük.',
+            reportFailed: 'Sajnos a jelentést nem sikerült elküldeni. Kérjük, próbáld újra.',
+            pickedFiles: (n) => `${n} fotó kiválasztva`,
+            tooManyFiles: (n) => `Csak az első ${n} fotó kerül feltöltésre. Utána tölthetsz fel továbbiakat.`,
+            needPhotos: 'Kérjük, válassz legalább egy fotót.',
+            needConsent: 'Kérjük, erősítsd meg, hogy te készítetted a fotókat, és a rajtuk szereplők egyetértenek.',
+            uploading: (i, n) => `${i}. fotó feltöltése a(z) ${n} közül...`,
+            uploadDone: (n) => (n === 1 ? 'Kész! A fotód felkerült a weboldalra.' : `Kész! ${n} fotó felkerült a weboldalra.`),
+            uploadPartial: (ok, failed) => `${ok} feltöltve, ${failed} nem sikerült (lehet, hogy ezt a formátumot a böngésző nem tudja olvasni, pl. egyes iPhone-formátumokat).`,
+            uploadFailed: 'Sajnos a feltöltés nem sikerült. Kérjük, próbáld újra.',
+            uploadLimit: 'Túl sok feltöltés erről a kapcsolatról. Kérjük, próbáld újra később.',
+            uploadUnavailable: 'A fotófeltöltés jelenleg nem érhető el. Kérjük, próbáld újra később.',
         },
     };
 
@@ -168,6 +194,7 @@
         },
 
         setDates(start, end) {
+            if (!this.el) return; // only the home page has a countdown
             this.start = Date.parse(start);
             this.end = Date.parse(end);
             if (Number.isNaN(this.end)) this.end = this.start + 24 * 60 * 60 * 1000;
@@ -277,7 +304,7 @@
         const album = data.albums.find((a) => a.id === id);
         return album?.title?.[currentLang] || album?.title?.en || '';
     };
-    const captionText = (photo) => photo.caption?.[currentLang] || photo.caption?.en || '';
+    const captionText = (photo) => (photo.guest ? t('guestPhoto') : photo.caption?.[currentLang] || photo.caption?.en || '');
 
     function createTile(photo, className, sizes) {
         const tile = document.createElement('button');
@@ -309,12 +336,25 @@
         return tile;
     }
 
+    /** A photo uploaded by a guest, in the same shape as the entries of gallery.json. */
+    const guestToPhoto = (p) => ({
+        id: `g${p.id}`,
+        guest: true,
+        guestId: p.id,
+        album: p.eventId,
+        width: p.width,
+        height: p.height,
+        color: '#e4e0d6',
+        src: { 480: p.thumbUrl, 960: p.thumbUrl, 1920: p.url },
+    });
+
     /** The photo viewer. Works on any list of photos from gallery.json. */
     const lightbox = {
         list: [],
         index: 0,
         onChange: null,
         onClose: null,
+        onReport: null,
 
         init() {
             this.dialog = $('#lightbox');
@@ -322,6 +362,8 @@
             this.img = $('#lightboxImage');
             this.caption = $('#lightboxCaption');
             this.counter = $('#lightboxCounter');
+            this.report = $('#lightboxReport');
+            this.report?.addEventListener('click', () => this.onReport?.(this.list[this.index]));
 
             $$('[data-step]', this.dialog).forEach((btn) =>
                 btn.addEventListener('click', () => this.show(this.index + Number(btn.dataset.step))),
@@ -371,6 +413,10 @@
             this.img.alt = captionText(photo);
             this.caption.textContent = captionText(photo);
             this.counter.textContent = `${this.index + 1} / ${list.length}`;
+            if (this.report) {
+                this.report.hidden = !photo.guest;
+                this.report.disabled = false;
+            }
             this.img.classList.remove('is-entering');
             void this.img.offsetWidth;
             this.img.classList.add('is-entering');
@@ -443,8 +489,31 @@
             return;
         }
 
+        // Guest photos are optional: when the API is not there the curated gallery still works.
+        let photos = data.photos;
+        let albums = data.albums;
+        const loadGuests = async () => {
+            try {
+                const [photoRes, eventRes] = await Promise.all([fetch('/api/photos', { cache: 'no-cache' }), fetch('/api/photos/events', { cache: 'no-cache' })]);
+                if (!photoRes.ok) return;
+                const guests = (await photoRes.json()).photos.map(guestToPhoto);
+                const events = eventRes.ok ? (await eventRes.json()).events : [];
+                albums = [...data.albums];
+                for (const g of guests) {
+                    if (albums.some((a) => a.id === g.album)) continue;
+                    const known = events.find((e) => e.id === g.album);
+                    albums.push({ id: g.album, title: known?.name ?? { en: g.album } });
+                }
+                photos = [...data.photos, ...guests];
+                if (events.length) $('#uploadActions').hidden = false;
+            } catch {
+                /* keep the curated photos */
+            }
+        };
+        await loadGuests();
+
         const params = new URLSearchParams(location.search);
-        let album = data.albums.some((a) => a.id === params.get('album')) ? params.get('album') : 'all';
+        let album = albums.some((a) => a.id === params.get('album')) ? params.get('album') : 'all';
         let list = [];
         let rendered = 0;
 
@@ -463,13 +532,13 @@
         };
 
         const renderFilters = () => {
-            const counts = Object.fromEntries(data.albums.map((a) => [a.id, 0]));
-            data.photos.forEach((p) => {
+            const counts = Object.fromEntries(albums.map((a) => [a.id, 0]));
+            photos.forEach((p) => {
                 counts[p.album] = (counts[p.album] || 0) + 1;
             });
             const options = [
-                ['all', t('allPhotos'), data.photos.length],
-                ...data.albums.filter((a) => counts[a.id]).map((a) => [a.id, albumTitle(data, a.id), counts[a.id]]),
+                ['all', t('allPhotos'), photos.length],
+                ...albums.filter((a) => counts[a.id]).map((a) => [a.id, albumTitle({ albums }, a.id), counts[a.id]]),
             ];
             filters.hidden = options.length <= 2; // "All" plus a single album: no need to filter
             filters.replaceChildren(
@@ -497,7 +566,7 @@
 
         const render = ({ keepCount = false } = {}) => {
             const keep = keepCount ? rendered : 0;
-            list = album === 'all' ? data.photos : data.photos.filter((p) => p.album === album);
+            list = album === 'all' ? photos : photos.filter((p) => p.album === album);
             count.textContent = t('photoCount')(list.length);
             status.textContent = list.length ? '' : t('galleryEmpty');
             status.hidden = list.length > 0;
@@ -518,6 +587,33 @@
             { rootMargin: '1200px 0px' },
         ).observe(sentinel);
 
+        // Photos added by guests (see initUpload) and reports from the viewer.
+        const notice = $('#wallNotice');
+        const tell = (message) => {
+            notice.textContent = message;
+            notice.hidden = !message;
+        };
+        document.addEventListener('guestphotosadded', async () => {
+            await loadGuests();
+            render({ keepCount: true });
+        });
+        lightbox.onReport = async (photo) => {
+            lightbox.report.disabled = true;
+            try {
+                const response = await fetch(`/api/photos/${photo.guestId}/report`, { method: 'POST' });
+                if (!response.ok) throw new Error(`Report failed with ${response.status}`);
+            } catch (err) {
+                console.error(err);
+                lightbox.report.disabled = false;
+                tell(t('reportFailed'));
+                return;
+            }
+            photos = photos.filter((p) => p !== photo);
+            lightbox.dialog.close();
+            render({ keepCount: true });
+            tell(t('reported'));
+        };
+
         // Shareable links to a single photo: gallery.html#photo-<id>
         lightbox.onChange = (photo) => history.replaceState(null, '', `${location.pathname}${location.search}#photo-${photo.id}`);
         lightbox.onClose = () => history.replaceState(null, '', `${location.pathname}${location.search}`);
@@ -525,7 +621,144 @@
         if (linked >= 0) lightbox.open(list, linked);
     }
 
+    /* ------------------------------------------------------- guest uploads */
+
+    const MAX_UPLOADS = 15;
+
+    /** Draws the picture smaller on a canvas. The result is a fresh JPEG without camera data (no GPS location). */
+    async function shrinkToJpeg(file, maxSide, quality) {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(bitmap, 0, 0, width, height);
+        bitmap.close?.();
+        const toBlob = (q) => new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', q));
+        let blob = await toBlob(quality);
+        if (blob && blob.size > 2_300_000) blob = await toBlob(0.6);
+        if (!blob) throw new Error('Could not convert the photo.');
+        return blob;
+    }
+
+    const blobToBase64 = (blob) =>
+        new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+
+    function initUpload() {
+        const dialog = $('#uploadModal');
+        const open = $('#openUpload');
+        if (!dialog || !open) return;
+        const form = $('#uploadForm');
+        const select = $('#uploadEvent');
+        const files = $('#uploadFiles');
+        const picked = $('#uploadPicked');
+        const errorBox = $('#uploadError');
+        const status = $('#uploadStatus');
+        const progress = $('#uploadProgress');
+        const submit = $('#uploadSubmit');
+
+        const fillEvents = async () => {
+            try {
+                const response = await fetch('/api/photos/events', { cache: 'no-cache' });
+                const { events } = await response.json();
+                const wanted = new URLSearchParams(location.search).get('album');
+                select.replaceChildren(
+                    ...events.map((e) => {
+                        const option = document.createElement('option');
+                        option.value = e.id;
+                        option.textContent = e.name?.[currentLang] || e.name?.en || e.id;
+                        option.selected = wanted ? e.id === wanted : e.current;
+                        return option;
+                    }),
+                );
+            } catch {
+                /* the upload will report the problem */
+            }
+        };
+
+        open.addEventListener('click', async () => {
+            errorBox.textContent = '';
+            status.textContent = '';
+            progress.hidden = true;
+            await fillEvents();
+            openDialog(dialog);
+        });
+        files.addEventListener('change', () => {
+            const n = files.files.length;
+            picked.textContent = !n ? '' : n > MAX_UPLOADS ? `${t('pickedFiles')(n)}. ${t('tooManyFiles')(MAX_UPLOADS)}` : t('pickedFiles')(n);
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorBox.textContent = '';
+            const chosen = [...files.files].slice(0, MAX_UPLOADS);
+            if (!chosen.length) return void (errorBox.textContent = t('needPhotos'));
+            if (!$('#uploadConsent').checked) return void (errorBox.textContent = t('needConsent'));
+
+            submit.disabled = true;
+            progress.hidden = false;
+            progress.max = chosen.length;
+            progress.value = 0;
+            let uploaded = 0;
+            let failed = 0;
+            let fatal = '';
+
+            for (const [i, file] of chosen.entries()) {
+                status.textContent = t('uploading')(i + 1, chosen.length);
+                try {
+                    const [full, thumb] = await Promise.all([shrinkToJpeg(file, 2000, 0.85), shrinkToJpeg(file, 600, 0.8)]);
+                    const response = await fetch('/api/photos', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            eventId: select.value,
+                            consent: true,
+                            website: $('#uploadWebsite').value,
+                            full: await blobToBase64(full),
+                            thumb: await blobToBase64(thumb),
+                        }),
+                    });
+                    if (response.status === 429) throw Object.assign(new Error(t('uploadLimit')), { fatal: true });
+                    if (response.status === 503) throw Object.assign(new Error(t('uploadUnavailable')), { fatal: true });
+                    if (!response.ok) throw new Error(`Upload failed with ${response.status}`);
+                    uploaded++;
+                } catch (err) {
+                    console.error(err);
+                    failed++;
+                    if (err.fatal) {
+                        fatal = err.message;
+                        break;
+                    }
+                }
+                progress.value = i + 1;
+            }
+
+            submit.disabled = false;
+            progress.hidden = true;
+            if (uploaded) {
+                files.value = '';
+                picked.textContent = '';
+                $('#uploadConsent').checked = false;
+                document.dispatchEvent(new CustomEvent('guestphotosadded'));
+            }
+            if (fatal) errorBox.textContent = fatal;
+            else if (!uploaded) errorBox.textContent = t('uploadFailed');
+            status.textContent = !uploaded ? '' : failed ? t('uploadPartial')(uploaded, failed) : t('uploadDone')(uploaded);
+        });
+    }
+
     function initGallery() {
+        initUpload();
         if (!lightbox.init()) return;
         initFeaturedGallery();
         initPhotoWall();
@@ -706,7 +939,8 @@
     }
 
     function renderEvent(event) {
-        if (!event?.id) return;
+        // Only the home page has the event block; other pages share this script.
+        if (!event?.id || !$('.when-day')) return;
 
         const title = $('.when-title');
         if (title && event.name?.en) {
@@ -798,6 +1032,7 @@
 
         const backend = await backendReady;
         renderEvent(backend.event);
+        if (!$('#countdown')) return; // the rest is for the home page only
         if (backend.event?.startsAt) countdown.setDates(backend.event.startsAt, backend.event.endsAt);
         pricing.update(backend.event);
         initRegistration(backend);

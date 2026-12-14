@@ -71,6 +71,26 @@ needed. It needs the backend and the `ADMIN_TOKEN` setting (16 or more character
 Until an event has been saved here, the site uses the built-in one from `server/event.json`. The page picks
 up the event by itself: before it, during it and after it, it shows the matching text.
 
+## Guest photos (uploads by visitors)
+
+On the gallery page, **Add your photos** lets anyone add up to 15 photos at a time to an event. There is
+no sign-in and no name. The visitor ticks a consent box, and the browser shrinks every photo (2000 px,
+plus a 600 px preview) and drops the camera data (including the GPS location); the server removes
+metadata again before storing it. Photos appear straight away, marked "Guest photo", next to your own
+photos of the same event (the event id is the album id).
+
+* **Reports:** a visitor can press **Report this photo** in the viewer. One report hides the photo until you
+  have looked at it. In the admin page (`/admin.html`), pick an event and open **Guest photos**: hidden
+  photos are listed first with **Show** (puts it back and clears the reports) and **Delete** (removes the row and both
+  files). The panel also shows how much of the 1 GB free Supabase Storage is used.
+* **Storage:** Supabase Storage bucket `event-photos` (public bucket, created by `supabase/setup.sql`).
+  Without Supabase settings, files go to `PHOTO_DIR` (default `data/guest-photos`) for local development.
+* **Limits:** 60 uploads and 20 reports per visitor per hour (`PHOTO_UPLOADS_PER_HOUR`,
+  `PHOTO_REPORTS_PER_HOUR`). On Vercel the counters are per function instance, so treat them as a brake, not
+  a guarantee. There is no CAPTCHA and no email alert by design; check the admin page now and then.
+* **Privacy page:** `privacy.html` (English and Hungarian) explains what is stored. Check it still
+  matches what you do.
+
 ## Adding photos
 
 The easiest way, from a phone or a computer, needs no software:
@@ -234,6 +254,9 @@ the Vercel dashboard except the environment variables.
      Node's trust store, so the connection is encrypted but the certificate is not verified).
    * `TRUST_PROXY=1`, `ADMIN_TOKEN` (16+ characters), `ORGANIZER_EMAIL` and the `SMTP_*` / `MAIL_FROM`
      settings. Without `SMTP_HOST` emails are only logged, so the organiser gets nothing.
+   * `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SERVICE_KEY` (Supabase → Project
+     Settings → API → the `service_role` key; a secret, never put it in the repository). These switch on
+     guest photo uploads; without them uploads stay off on Vercel.
 4. **Check** `https://<project>.vercel.app/api/health` returns `{"status":"ok","database":"postgres"}`,
    then send a test message from the contact form.
 5. **Domain.** Add `hunghanians.hu` under Project → Settings → Domains and change the DNS records as

@@ -123,6 +123,17 @@ export function loadConfig(env = process.env) {
                   from: env.MAIL_FROM || env.SMTP_USER,
               }
             : null,
+        // Guest photo uploads: Supabase Storage in production, a folder on disk for local development.
+        supabaseUrl: env.SUPABASE_URL || null,
+        supabaseServiceKey: env.SUPABASE_SERVICE_KEY || null,
+        photoDir: env.PHOTO_DIR || path.join(ROOT_DIR, 'data', 'guest-photos'),
+        // A serverless host has no disk that lasts, so uploads need Supabase Storage there.
+        photosEnabled: Boolean((env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) || !env.VERCEL),
+        photoRateLimit: {
+            windowMs: intFromEnv(env.PHOTO_RATE_WINDOW_MS, 60 * 60 * 1000),
+            uploads: intFromEnv(env.PHOTO_UPLOADS_PER_HOUR, 60),
+            reports: intFromEnv(env.PHOTO_REPORTS_PER_HOUR, 20),
+        },
         rateLimit: {
             windowMs: intFromEnv(env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
             max: intFromEnv(env.RATE_LIMIT_MAX, 10),

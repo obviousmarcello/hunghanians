@@ -49,6 +49,10 @@
             <div class="container">
                 <h1 class="page-title" data-en="Photos" data-hu="Fotók">Photos</h1>
                 <p class="page-lead"><span id="galleryCount"></span></p>
+                <p class="wall-notice" id="wallNotice" role="status" hidden></p>
+                <div class="page-actions" id="uploadActions" hidden>
+                    <button type="button" class="btn btn--primary" id="openUpload" data-en="Add your photos" data-hu="Töltsd fel a fotóidat">Add your photos</button>
+                </div>
                 <div class="album-filters" id="albumFilters" role="group" aria-label="Albums" hidden></div>
             </div>
         </section>
@@ -69,6 +73,7 @@
             <a class="footer-brand" href="index.html"><img src="assets/images/logo-light.png" alt="Hunghanians" width="576" height="130" loading="lazy"></a>
             <ul class="footer-links">
                 <li><a href="mailto:hunghanians@gmail.com">hunghanians@gmail.com</a></li>
+                <li><a href="privacy.html" data-en="Photos and privacy" data-hu="Fotók és adatvédelem">Photos and privacy</a></li>
                 <!-- Add the Facebook page / Instagram profile links here when available. -->
                 <li><a href="https://www.facebook.com/events/1213001733667469/" target="_blank" rel="noopener noreferrer" data-en="Get Together on Facebook" data-hu="A találkozó a Facebookon">Get Together on Facebook</a></li>
             </ul>
@@ -76,12 +81,49 @@
         </div>
     </footer>
 
+    <!-- Guests add photos to an event. Each photo is shrunk in the browser (location data is dropped) and sent to /api/photos. -->
+    <dialog id="uploadModal" class="modal" aria-labelledby="uploadTitle">
+        <div class="modal-header">
+            <h2 id="uploadTitle" data-en="Add your photos" data-hu="Töltsd fel a fotóidat">Add your photos</h2>
+            <button type="button" class="modal-close" data-close aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="uploadForm" novalidate>
+                <p class="form-error" id="uploadError" role="alert"></p>
+                <div class="form-group">
+                    <label for="uploadEvent" data-en="Which event are the photos from? *" data-hu="Melyik eseményről vannak a fotók? *">Which event are the photos from? *</label>
+                    <select id="uploadEvent" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="uploadFiles" data-en="Photos (up to 15 at a time) *" data-hu="Fotók (egyszerre legfeljebb 15) *">Photos (up to 15 at a time) *</label>
+                    <input type="file" id="uploadFiles" accept="image/*" multiple required>
+                    <p class="field-hint" id="uploadPicked"></p>
+                </div>
+                <div class="form-group form-group--checkbox">
+                    <label>
+                        <input type="checkbox" id="uploadConsent" required>
+                        <span data-en="I took these photos, and the people in them are fine with them being shown on this website. *" data-hu="Én készítettem ezeket a fotókat, és a rajtuk szereplők egyetértenek azzal, hogy megjelenjenek ezen a weboldalon. *">I took these photos, and the people in them are fine with them being shown on this website. *</span>
+                    </label>
+                </div>
+                <p class="field-hint"><span data-en="Photos appear on the website straight away, without your name. Anyone can report a photo and it is hidden until we have looked at it." data-hu="A fotók azonnal megjelennek a weboldalon, a neved nélkül. Bárki jelenthet egy fotót, ilyenkor addig rejtve marad, amíg meg nem nézzük.">Photos appear on the website straight away, without your name. Anyone can report a photo and it is hidden until we have looked at it.</span> <a href="privacy.html" data-en="How we handle photos" data-hu="Hogyan kezeljük a fotókat">How we handle photos</a></p>
+                <div class="form-honeypot" aria-hidden="true">
+                    <label for="uploadWebsite">Website</label>
+                    <input type="text" id="uploadWebsite" tabindex="-1" autocomplete="off">
+                </div>
+                <progress id="uploadProgress" max="1" value="0" hidden></progress>
+                <p class="upload-status" id="uploadStatus" role="status"></p>
+                <button type="submit" class="btn btn--primary btn--block" id="uploadSubmit" data-en="Upload" data-hu="Feltöltés">Upload</button>
+            </form>
+        </div>
+    </dialog>
+
     <!-- Gallery viewer: arrow keys, swipe, previous/next buttons. -->
     <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
         <figure class="lightbox-figure">
             <img id="lightboxImage" src="" alt="">
             <figcaption>
                 <span id="lightboxCaption"></span>
+                <button type="button" class="lightbox-report" id="lightboxReport" hidden data-en="Report this photo" data-hu="Fotó jelentése">Report this photo</button>
                 <span class="lightbox-counter" id="lightboxCounter"></span>
             </figcaption>
         </figure>
