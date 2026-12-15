@@ -7,9 +7,8 @@ export const SIZES = [480, 960, 1920];
 const SLUG = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const MAX_BYTES = { 480: 150_000, 960: 500_000, 1920: 1_400_000 };
-const IMPORT_BATCH = 4;
 
-/** A gallery photo as the website needs it (the same shape the old gallery.json had). */
+/** A gallery photo as the website needs it (the same shape the gallery page has always used). */
 export function publicGalleryPhoto(row, store) {
     const src = Object.fromEntries(SIZES.map((size) => [size, store.url(`${row.folder}-${size}.${row.ext}`)]));
     return {
@@ -182,83 +181,6 @@ export function galleryAdminRoutes({ db, gallery, logger }) {
         if (!row) return res.status(404).json({ error: 'Not found' });
         await gallery.remove(filesOf(row)).catch((err) => logger.error('Could not delete photo files:', err.message));
         res.json({ ok: true });
-    });
-
-    // ---- import the photos that came with the website (assets/data/gallery.json) ----
-    // The deployed site serves them as static files; this copies them into photo storage, a few per call.
-    // The site's own address first, then the Vercel addresses of this deployment (the first one that answers wins).
-    const siteBases = (req) => {
-        const bases = [`${process.env.VERCEL ? 'https' : req.protocol}://${req.get('host')}`];
-        for (const host of [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL]) {
-            if (host) bases.push(`https://${host}`);
-        }
-        return [...new Set(bases)];
-    };
-
-    const loadManifest = async (req) => {
-        const problems = [];
-        for (const base of siteBases(req)) {
-            try {
-                const response = await fetch(`${base}/assets/data/gallery.json`);
-                if (response.ok) {
-                    const data = await response.json();
-                    return { base, albums: data.albums ?? [], photos: data.photos ?? [] };
-                }
-                problems.push(`${new URL(base).host} answered ${response.status}`);
-            } catch (err) {
-                problems.push(`${new URL(base).host}: ${err.message}`);
-            }
-        }
-        return { base: null, albums: [], photos: [], error: `Could not read the list of photos that came with the website (${problems.join('; ')}).` };
-    };
-
-    router.get('/import', needStore, async (req, res) => {
-        const { photos, error } = await loadManifest(req);
-        const have = new Set((await db.listGalleryPhotos()).map((p) => p.slug));
-        res.json({ total: photos.length, remaining: photos.filter((p) => !have.has(p.id)).length, ...(error ? { error } : {}) });
-    });
-
-    router.post('/import', needStore, async (req, res) => {
-        const { base, albums, photos, error } = await loadManifest(req);
-        if (error) return res.status(502).json({ error });
-        for (const album of albums) {
-            if (SLUG.test(album.id) && validTitle(album.title)) await db.saveGalleryAlbum({ id: album.id, title: validTitle(album.title) });
-        }
-        const have = new Set((await db.listGalleryPhotos()).map((p) => p.slug));
-        const todo = photos.map((p, index) => ({ p, index })).filter(({ p }) => !have.has(p.id));
-        let imported = 0;
-
-        for (const { p, index } of todo.slice(0, IMPORT_BATCH)) {
-            const ext = String(p.src?.[1920] ?? '').split('.').pop();
-            if (!/^[a-z0-9]{8,40}$/.test(p.id) || !SLUG.test(p.album) || !['webp', 'jpg'].includes(ext)) continue;
-            const folder = `${p.album}/${p.id}`;
-            let bytes = 0;
-            for (const size of SIZES) {
-                const source = p.src?.[size];
-                if (!/^assets\/images\/gallery\/[a-z0-9-]+\.(webp|jpg)$/.test(source ?? '')) throw new Error(`Unexpected photo path: ${source}`);
-                const file = await fetch(`${base}/${source}`);
-                if (!file.ok) throw new Error(`Could not read ${source} (${file.status}).`);
-                const buffer = Buffer.from(await file.arrayBuffer());
-                bytes += buffer.length;
-                await gallery.put(`${folder}-${size}.${ext}`, buffer, contentTypeOf(`x.${ext}`));
-            }
-            await db.createGalleryPhoto({
-                slug: p.id,
-                folder,
-                ext,
-                album: p.album,
-                width: p.width,
-                height: p.height,
-                color: COLOR.test(p.color ?? '') ? p.color : '#cccccc',
-                caption: { en: text(p.caption?.en, 300), hu: text(p.caption?.hu, 300) },
-                // The home page has five slots; the old list also had a sixth number.
-                featured: Number.isInteger(p.featured) && p.featured >= 1 && p.featured <= 5 ? p.featured : null,
-                position: index,
-                bytes,
-            });
-            imported++;
-        }
-        res.json({ total: photos.length, imported, remaining: Math.max(0, todo.length - imported) });
     });
 
     return router;

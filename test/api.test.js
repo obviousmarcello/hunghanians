@@ -151,13 +151,12 @@ describe(`API (${backendName})`, () => {
             assert.match(await res.text(), /Akwaaba/);
         });
 
-        test('serves the gallery page and an uncached photo list', async () => {
+        test('serves the gallery page and the photo list', async () => {
             const page = await request('/gallery.html');
             assert.equal(page.status, 200);
             assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
-            const list = await request('/assets/data/gallery.json');
+            const list = await request('/api/gallery');
             assert.equal(list.status, 200);
-            assert.equal(list.headers.get('cache-control'), 'no-cache');
             assert.ok(Array.isArray((await list.json()).photos));
         });
 
@@ -544,7 +543,6 @@ describe(`API (${backendName})`, () => {
 
         test('needs the admin token', async () => {
             assert.equal((await request('/api/admin/gallery')).status, 401);
-            assert.equal((await request('/api/admin/gallery/import', { method: 'POST', body: {} })).status, 401);
         });
 
         test('albums can be created, listed and deleted when empty', async () => {
@@ -612,33 +610,6 @@ describe(`API (${backendName})`, () => {
             assert.equal((await admin(`/photos/${photo.dbId}`, { method: 'DELETE' })).status, 200);
             assert.equal((await request(url)).status, 404);
             assert.equal((await (await request('/api/gallery')).json()).photos.length, 0);
-        });
-
-        test('imports the photos that came with the website, a few at a time, and only once', async () => {
-            const manifest = JSON.parse(fs.readFileSync('assets/data/gallery.json', 'utf8'));
-            const status = await (await admin('/import')).json();
-            assert.equal(status.total, manifest.photos.length);
-            assert.equal(status.remaining, manifest.photos.length);
-
-            let remaining = status.remaining;
-            let calls = 0;
-            while (remaining > 0 && calls++ < 20) {
-                const res = await admin('/import', { method: 'POST', body: {} });
-                assert.equal(res.status, 200);
-                remaining = (await res.json()).remaining;
-            }
-            assert.equal(remaining, 0);
-            assert.ok(calls > 1, 'imports in several rounds');
-
-            const pub = await (await request('/api/gallery')).json();
-            assert.equal(pub.photos.length, manifest.photos.length);
-            assert.deepEqual(pub.photos.map((p) => p.id), manifest.photos.map((p) => p.id), 'same order as before');
-            assert.deepEqual(pub.albums.map((a) => a.id), manifest.albums.map((a) => a.id));
-            assert.equal((await request(pub.photos[0].src[1920])).status, 200);
-            assert.ok(pub.photos.every((p) => p.featured === false || (p.featured >= 1 && p.featured <= 5)));
-
-            assert.equal((await (await admin('/import', { method: 'POST', body: {} })).json()).imported, 0);
-            assert.equal((await (await request('/api/gallery')).json()).photos.length, manifest.photos.length);
         });
     });
 
