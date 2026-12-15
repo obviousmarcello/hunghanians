@@ -820,3 +820,35 @@ describe('cleanJpeg', () => {
         assert.throws(() => cleanJpeg(big, { maxSide: 400 }), /too large/);
     });
 });
+
+if (process.env.TEST_POSTGRES_URL) {
+    describe('PostgreSQL start-up behind a transaction pooler', () => {
+        test('an old session-level migration lock does not block a start when nothing needs migrating', async () => {
+            const pgConfig = databaseConfig({ DATABASE_URL: process.env.TEST_POSTGRES_URL });
+            const { default: pg } = await import('pg');
+            const { host, port, user, password, database } = pgConfig;
+            const reset = new pg.Client({ host, port, user, password, database });
+            await reset.connect();
+            await reset.query('DROP TABLE IF EXISTS messages, registrations, events, guest_photos, gallery_albums, gallery_photos, schema_migrations');
+            await reset.end();
+
+            const first = await openStorage(pgConfig); // creates the schema
+            await first.close();
+
+            // What a transaction pooler leaves behind: a lock that nobody will ever release.
+            const holder = new pg.Client({ host, port, user, password, database });
+            await holder.connect();
+            await holder.query("SELECT pg_advisory_lock(hashtext('hunghanians_migrations'))");
+            try {
+                const second = await Promise.race([
+                    openStorage(pgConfig),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('start-up waited for the lock')), 5000)),
+                ]);
+                await second.ping();
+                await second.close();
+            } finally {
+                await holder.end();
+            }
+        });
+    });
+}
