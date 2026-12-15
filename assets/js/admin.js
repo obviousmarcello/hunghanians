@@ -405,7 +405,6 @@
             $('galleryStats').textContent = `The gallery photos could not be loaded: ${err.message}`;
             $('albumList').replaceChildren();
             $('galleryGrid').replaceChildren();
-            $('importBox').hidden = true;
             return;
         }
         $('galleryPanel').hidden = false;
@@ -413,7 +412,6 @@
         $('galleryStats').textContent = `${gallery.stats.photos} photos in the gallery, ${mb} MB (the free Supabase plan has 1000 MB for all photos together).`;
         renderAlbums();
         renderGalleryGrid();
-        checkImport();
     }
 
     const albumTitle = (id) => gallery.albums.find((a) => a.id === id)?.title.en ?? id;
@@ -509,39 +507,6 @@
         }
     }
 
-    /* Photos that came with the website (the old gallery.json) can be copied into the photo storage once. */
-    async function checkImport() {
-        try {
-            const { total, remaining, error } = await api('/gallery/import');
-            $('importBox').hidden = !error && remaining === 0;
-            $('importBtn').hidden = Boolean(error);
-            $('importText').textContent = error || `${remaining} of the ${total} photos that came with the website are not in the photo storage yet.`;
-        } catch (err) {
-            $('importBox').hidden = false;
-            $('importBtn').hidden = true;
-            $('importText').textContent = `Could not check for photos to copy: ${err.message}`;
-        }
-    }
-
-    async function runImport() {
-        const button = $('importBtn');
-        button.disabled = true;
-        try {
-            for (let guard = 0; guard < 50; guard++) {
-                const result = await api('/gallery/import', { method: 'POST', body: {} });
-                $('importText').textContent = `Copying... ${result.total - result.remaining} of ${result.total} done.`;
-                if (result.remaining === 0 || result.imported === 0) break;
-            }
-            await loadGallery();
-            say('The photos are now in the photo storage.');
-        } catch (err) {
-            if (err.unauthorized) return signOut();
-            say(err.message, { error: true });
-        } finally {
-            button.disabled = false;
-        }
-    }
-
     /** Draws the picture smaller on a canvas: a fresh JPEG without camera data (no GPS location). */
     async function toJpeg(bitmap, maxSide, quality) {
         const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -628,7 +593,6 @@
         $('albumForm').reset();
     });
     $('galleryUploadForm').addEventListener('submit', uploadGalleryPhotos);
-    $('importBtn').addEventListener('click', runImport);
 
     /* -------------------------------------------------------------- boot */
 

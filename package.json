@@ -13,7 +13,6 @@
     "dev": "node server/index.js",
     "watch": "node --watch server/index.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
-    "gallery": "node scripts/gallery.mjs",
     "build": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
@@ -24,7 +23,6 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "exif-reader": "^2.0.3",
     "sharp": "^0.35.5"
   }
 }

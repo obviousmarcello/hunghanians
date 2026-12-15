@@ -285,30 +285,17 @@
     }
 
     /* ------------------------------------------------------------ gallery */
-    // Photos come from assets/data/gallery.json, which `npm run gallery` writes.
+    // The photos are managed on the admin page and served by /api/gallery.
 
-    const GALLERY_URL = 'assets/data/gallery.json';
     const FEATURED_LAYOUT = ['gallery-item--feature', '', '', '', ''];
     const PAGE_SIZE = 40;
 
-    // The photos are managed on the admin page and served by /api/gallery. Until some have been added
-    // there, the list that came with the website (gallery.json) is shown instead, so the page is never empty.
     let galleryData = null;
     const loadGallery = () => {
-        galleryData ??= (async () => {
-            try {
-                const api = await fetch('/api/gallery', { cache: 'no-cache' });
-                if (api.ok) {
-                    const data = await api.json();
-                    if (data.photos.length) return data;
-                }
-            } catch {
-                /* fall back to the static list */
-            }
-            const res = await fetch(GALLERY_URL, { cache: 'no-cache' });
+        galleryData ??= fetch('/api/gallery', { cache: 'no-cache' }).then((res) => {
             if (!res.ok) throw new Error(`Gallery request failed with ${res.status}`);
             return res.json();
-        })();
+        });
         return galleryData;
     };
 
@@ -348,7 +335,7 @@
         return tile;
     }
 
-    /** A photo uploaded by a guest, in the same shape as the entries of gallery.json. */
+    /** A photo uploaded by a guest, in the same shape as the photos of /api/gallery. */
     const guestToPhoto = (p) => ({
         id: `g${p.id}`,
         guest: true,
@@ -360,7 +347,7 @@
         src: { 480: p.thumbUrl, 960: p.thumbUrl, 1920: p.url },
     });
 
-    /** The photo viewer. Works on any list of photos from gallery.json. */
+    /** The photo viewer. Works on any list of photos from /api/gallery. */
     const lightbox = {
         list: [],
         index: 0,
