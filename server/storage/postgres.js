@@ -141,33 +141,40 @@ const MESSAGE_COLUMNS = `id, ${ISO('created_at')} AS "createdAt", name, email, s
 async function migrate(pool) {
     const client = await pool.connect();
     try {
-        // Serialise migrations if several instances start at once.
-        await client.query("SELECT pg_advisory_lock(hashtext('hunghanians_migrations'))");
-        // Only create the bookkeeping table when it is missing, so an app role without
-        // CREATE rights on the schema can still start once the owner has set things up.
+        const applied = async () => {
+            const { rows } = await client.query('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations');
+            return Number(rows[0].v);
+        };
+        // The usual case: nothing to do. No lock and no writes, so an app role without CREATE rights can start,
+        // and starting many instances at once never waits on each other.
         const { rows: found } = await client.query("SELECT to_regclass('schema_migrations') AS t");
-        if (!found[0].t) {
-            await client.query(
-                `CREATE TABLE schema_migrations (
-                    version    INTEGER      NOT NULL PRIMARY KEY,
-                    applied_at TIMESTAMPTZ  NOT NULL
-                )`,
-            );
-        }
-        const { rows } = await client.query('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations');
-        for (let v = Number(rows[0].v); v < MIGRATIONS.length; v++) {
-            await client.query('BEGIN');
-            try {
+        if (found[0].t && (await applied()) >= MIGRATIONS.length) return;
+
+        await client.query('BEGIN');
+        try {
+            // A transaction-level lock: it is released by COMMIT/ROLLBACK, so it also works behind a transaction
+            // pooler (Supabase's). A session-level lock would stay behind on a pooled connection and block every
+            // later start-up.
+            await client.query("SELECT pg_advisory_xact_lock(hashtext('hunghanians_migrations'))");
+            const { rows: again } = await client.query("SELECT to_regclass('schema_migrations') AS t");
+            if (!again[0].t) {
+                await client.query(
+                    `CREATE TABLE schema_migrations (
+                        version    INTEGER      NOT NULL PRIMARY KEY,
+                        applied_at TIMESTAMPTZ  NOT NULL
+                    )`,
+                );
+            }
+            for (let v = await applied(); v < MIGRATIONS.length; v++) {
                 for (const statement of MIGRATIONS[v]) await client.query(statement);
                 await client.query('INSERT INTO schema_migrations (version, applied_at) VALUES ($1, now())', [v + 1]);
-                await client.query('COMMIT');
-            } catch (err) {
-                await client.query('ROLLBACK').catch(() => {});
-                throw err;
             }
+            await client.query('COMMIT');
+        } catch (err) {
+            await client.query('ROLLBACK').catch(() => {});
+            throw err;
         }
     } finally {
-        await client.query("SELECT pg_advisory_unlock(hashtext('hunghanians_migrations'))").catch(() => {});
         client.release();
     }
 }
