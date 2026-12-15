@@ -400,7 +400,12 @@
             gallery = await api('/gallery');
         } catch (err) {
             if (err.unauthorized) return signOut();
-            $('galleryPanel').hidden = true; // photo storage is not set up
+            // Show why instead of hiding the panel, so a missing setting is easy to spot.
+            $('galleryPanel').hidden = false;
+            $('galleryStats').textContent = `The gallery photos could not be loaded: ${err.message}`;
+            $('albumList').replaceChildren();
+            $('galleryGrid').replaceChildren();
+            $('importBox').hidden = true;
             return;
         }
         $('galleryPanel').hidden = false;
