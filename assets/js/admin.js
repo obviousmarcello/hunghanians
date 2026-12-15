@@ -512,11 +512,14 @@
     /* Photos that came with the website (the old gallery.json) can be copied into the photo storage once. */
     async function checkImport() {
         try {
-            const { total, remaining } = await api('/gallery/import');
-            $('importBox').hidden = remaining === 0;
-            $('importText').textContent = `${remaining} of the ${total} photos that came with the website are not in the photo storage yet.`;
-        } catch {
-            $('importBox').hidden = true;
+            const { total, remaining, error } = await api('/gallery/import');
+            $('importBox').hidden = !error && remaining === 0;
+            $('importBtn').hidden = Boolean(error);
+            $('importText').textContent = error || `${remaining} of the ${total} photos that came with the website are not in the photo storage yet.`;
+        } catch (err) {
+            $('importBox').hidden = false;
+            $('importBtn').hidden = true;
+            $('importText').textContent = `Could not check for photos to copy: ${err.message}`;
         }
     }
 
